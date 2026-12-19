@@ -1,7 +1,8 @@
 {
   "expo": {
     "name": "TENALI POST",
-    "slug": "tenali-post",
+    "owner": "venkatabalaji07s-team",
+    "slug": "tenalipost",
     "scheme": "tenalipost",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -34,6 +35,12 @@
     },
     "plugins": [
       "expo-font"
-    ]
+    ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/a4424339-4065-4c24-9839-349ec34cddc2"
+    }
   }
 }
