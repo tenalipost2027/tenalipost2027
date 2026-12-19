@@ -128,8 +128,47 @@ function applyGlobalFont() {
   }
 }
 
+class AppErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; message: string }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || String(error) };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: AppColors.bgWarm,
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+            gap: 10,
+          }}
+        >
+          <Text style={{ fontSize: 18, fontWeight: '700', color: AppColors.primaryNavy }}>
+            Something went wrong
+          </Text>
+          <Text style={{ fontSize: 13, color: AppColors.textSecondary, textAlign: 'center' }}>
+            {this.state.message}
+          </Text>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
@@ -137,12 +176,16 @@ export default function App() {
   });
 
   useEffect(() => {
-    if (fontsLoaded) {
-      applyGlobalFont();
+    if (fontsLoaded || fontError) {
+      try {
+        applyGlobalFont();
+      } catch {
+        // Ignore font defaultProps warning on newer runtimes
+      }
     }
-  }, [fontsLoaded]);
+  }, [fontsLoaded, fontError]);
 
-  if (!fontsLoaded) {
+  if (!fontsLoaded && !fontError) {
     return (
       <View
         style={{
@@ -157,10 +200,9 @@ export default function App() {
     );
   }
 
-  applyGlobalFont();
-
   return (
-    <SafeAreaProvider>
+    <AppErrorBoundary>
+      <SafeAreaProvider>
       <AppProviders>
         <NavigationContainer theme={AppNavTheme}>
           <StatusBar style="dark" />
@@ -196,6 +238,7 @@ export default function App() {
           </Stack.Navigator>
         </NavigationContainer>
       </AppProviders>
-    </SafeAreaProvider>
+      </SafeAreaProvider>
+    </AppErrorBoundary>
   );
 }

@@ -6,13 +6,13 @@
     "scheme": "tenalipost",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/tenali_post_logo.png",
+    "icon": "./assets/images/app_icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
+    "newArchEnabled": false,
     "splash": {
-      "image": "./assets/images/tenali_post_logo.png",
+      "image": "./assets/images/app_icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#9E1B20"
+      "backgroundColor": "#FFFFFF"
     },
     "ios": {
       "supportsTablet": true,
@@ -20,8 +20,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/tenali_post_logo.png",
-        "backgroundColor": "#9E1B20"
+        "foregroundImage": "./assets/images/adaptive_icon.png",
+        "backgroundColor": "#FFFFFF"
       },
       "package": "com.tenaliexam.tenalipost"
     },

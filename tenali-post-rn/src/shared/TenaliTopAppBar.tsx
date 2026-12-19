@@ -109,9 +109,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   logo: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#D4AF37',
+    backgroundColor: '#FFFFFF',
   },
   title: {
     fontSize: 17,

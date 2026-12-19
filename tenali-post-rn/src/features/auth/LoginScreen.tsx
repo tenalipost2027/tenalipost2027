@@ -44,16 +44,17 @@ export const LoginScreen: React.FC = () => {
   const [localError, setLocalError] = useState<string | null>(null);
   const [googleBusy, setGoogleBusy] = useState(false);
 
-  const hasGoogleConfig = Boolean(
-    AppConstants.googleWebClientId ||
-      AppConstants.googleAndroidClientId ||
-      AppConstants.googleIosClientId
-  );
+  const hasGoogleConfig =
+    Platform.OS === 'android'
+      ? Boolean(AppConstants.googleAndroidClientId)
+      : Platform.OS === 'ios'
+      ? Boolean(AppConstants.googleIosClientId)
+      : Boolean(AppConstants.googleWebClientId);
 
   const [googleRequest, googleResponse, promptGoogleAsync] = Google.useAuthRequest({
-    webClientId: AppConstants.googleWebClientId || 'missing-web-client-id',
-    androidClientId: AppConstants.googleAndroidClientId || undefined,
-    iosClientId: AppConstants.googleIosClientId || undefined,
+    webClientId: AppConstants.googleWebClientId || 'unconfigured-web-client-id',
+    androidClientId: AppConstants.googleAndroidClientId || 'unconfigured-android-client-id',
+    iosClientId: AppConstants.googleIosClientId || 'unconfigured-ios-client-id',
     scopes: ['openid', 'profile', 'email'],
   });
 
@@ -268,7 +269,9 @@ export const LoginScreen: React.FC = () => {
                 clearError();
                 if (!hasGoogleConfig) {
                   setLocalError(
-                    'Add EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in tenali-post-rn/.env.local and restart Expo to enable Google Sign-In.'
+                    Platform.OS === 'android'
+                      ? 'Add EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID to enable Google Sign-In on Android. Use email/password for now.'
+                      : 'Add EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in tenali-post-rn/.env.local and restart Expo to enable Google Sign-In.'
                   );
                   return;
                 }
