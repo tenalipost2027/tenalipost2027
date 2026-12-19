@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -13,6 +14,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as WebBrowser from 'expo-web-browser';
+import * as Google from 'expo-auth-session/providers/google';
 import { AppColors, AppStyles } from '../../core/theme';
 import { AppConstants } from '../../core/constants';
 import { LogoHeader } from '../../shared/LogoHeader';
@@ -20,9 +23,18 @@ import { useAuth } from '../../providers/AuthContext';
 import { isProfileComplete } from '../../models';
 import { AuthService } from '../../services/authService';
 
+WebBrowser.maybeCompleteAuthSession();
+
 export const LoginScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const { signInWithPassword, signUp, isLoading, errorMessage, clearError } = useAuth();
+  const {
+    signInWithPassword,
+    signUp,
+    completeGoogleSignIn,
+    isLoading,
+    errorMessage,
+    clearError,
+  } = useAuth();
 
   const [isSignUp, setIsSignUp] = useState(false);
   const [fullName, setFullName] = useState('');
@@ -30,6 +42,55 @@ export const LoginScreen: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [googleBusy, setGoogleBusy] = useState(false);
+
+  const hasGoogleConfig = Boolean(
+    AppConstants.googleWebClientId ||
+      AppConstants.googleAndroidClientId ||
+      AppConstants.googleIosClientId
+  );
+
+  const [googleRequest, googleResponse, promptGoogleAsync] = Google.useAuthRequest({
+    webClientId: AppConstants.googleWebClientId || 'missing-web-client-id',
+    androidClientId: AppConstants.googleAndroidClientId || undefined,
+    iosClientId: AppConstants.googleIosClientId || undefined,
+    scopes: ['openid', 'profile', 'email'],
+  });
+
+  useEffect(() => {
+    const finishGoogle = async () => {
+      if (googleResponse?.type !== 'success') return;
+      const accessToken = googleResponse.authentication?.accessToken;
+      if (!accessToken) {
+        setLocalError('Google sign-in did not return an access token.');
+        return;
+      }
+      setGoogleBusy(true);
+      setLocalError(null);
+      clearError();
+      try {
+        const res = await fetch('https://www.googleapis.com/userinfo/v2/me', {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (!res.ok) {
+          throw new Error('Failed to fetch Google user profile.');
+        }
+        const profile = await res.json();
+        const ok = await completeGoogleSignIn({
+          id: String(profile.id || ''),
+          email: String(profile.email || ''),
+          name: profile.name,
+          picture: profile.picture,
+        });
+        if (ok) navigateAfterAuth();
+      } catch (e: any) {
+        setLocalError(e?.message ?? String(e));
+      } finally {
+        setGoogleBusy(false);
+      }
+    };
+    finishGoogle();
+  }, [googleResponse]);
 
   const navigateAfterAuth = () => {
     const current = AuthService.currentUser;
@@ -192,6 +253,43 @@ export const LoginScreen: React.FC = () => {
                 </Text>
               )}
             </TouchableOpacity>
+
+            <View style={styles.orRow}>
+              <View style={styles.orLine} />
+              <Text style={styles.orText}>OR</Text>
+              <View style={styles.orLine} />
+            </View>
+
+            <TouchableOpacity
+              style={[styles.googleBtn, (isLoading || googleBusy) && { opacity: 0.7 }]}
+              disabled={isLoading || googleBusy}
+              onPress={async () => {
+                setLocalError(null);
+                clearError();
+                if (!hasGoogleConfig) {
+                  setLocalError(
+                    'Add EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in tenali-post-rn/.env.local and restart Expo to enable Google Sign-In.'
+                  );
+                  return;
+                }
+                if (!googleRequest) {
+                  setLocalError('Google Sign-In is still initializing. Please try again.');
+                  return;
+                }
+                await promptGoogleAsync();
+              }}
+            >
+              {googleBusy ? (
+                <ActivityIndicator size="small" color="#DB4437" />
+              ) : (
+                <Image
+                  source={require('../../../assets/images/google_logo.png')}
+                  style={styles.googleLogo}
+                  resizeMode="contain"
+                />
+              )}
+              <Text style={styles.googleBtnText}>Continue with Google</Text>
+            </TouchableOpacity>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -219,6 +317,42 @@ const styles = StyleSheet.create({
   formCard: {
     padding: 18,
     gap: 14,
+  },
+  orRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 2,
+  },
+  orLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: AppColors.borderSubtle,
+  },
+  orText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: AppColors.textMuted,
+  },
+  googleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: AppColors.borderSubtle,
+  },
+  googleLogo: {
+    width: 20,
+    height: 20,
+  },
+  googleBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: AppColors.textPrimary,
   },
   tabRow: {
     flexDirection: 'row',

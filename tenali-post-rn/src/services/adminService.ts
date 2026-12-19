@@ -346,47 +346,21 @@ class AdminServiceClass {
       ]);
       if (rawFolders) {
         const parsed = JSON.parse(rawFolders);
-        if (Array.isArray(parsed)) this._videoFolders = parsed.map(videoFolderFromJson);
+        if (Array.isArray(parsed)) {
+          this._videoFolders = parsed
+            .map(videoFolderFromJson)
+            .filter(
+              (f) => f.id !== 'vfolder-playlist-root' && f.id !== 'vfolder-playlist-sub'
+            );
+        }
       }
       if (rawVideos) {
         const parsed = JSON.parse(rawVideos);
-        if (Array.isArray(parsed)) this._videos = parsed.map(videoLessonFromJson);
-      }
-      if (!rawFolders && !rawVideos && this._videoFolders.length === 0 && this._videos.length === 0) {
-        this._videoFolders = [
-          {
-            id: 'vfolder-playlist-root',
-            examId: 'mts',
-            parentFolderId: null,
-            name: 'Departmental Video Classes',
-            description: 'Organized video folders and playlists',
-            displayOrder: 1,
-          },
-          {
-            id: 'vfolder-playlist-sub',
-            examId: 'mts',
-            parentFolderId: 'vfolder-playlist-root',
-            name: 'YouTube Playlist Series',
-            description: 'Plays directly inside the app without redirecting to YouTube',
-            displayOrder: 1,
-          },
-        ];
-        this._videos = [
-          {
-            id: 'vid-playlist-plpwbflwshzsk',
-            examId: 'mts',
-            folderId: 'vfolder-playlist-sub',
-            chapterId: null,
-            title: 'YouTube Playlist Series',
-            description: 'Embedded playlist — plays inside TENALI POST only',
-            videoUrl: 'https://youtube.com/playlist?list=PLPwBFLWshzsk&si=McHZcBT5o1POZNil',
-            thumbnailUrl: null,
-            duration: 'Playlist',
-            languageCode: 'te',
-            isFree: true,
-            displayOrder: 1,
-          },
-        ];
+        if (Array.isArray(parsed)) {
+          this._videos = parsed
+            .map(videoLessonFromJson)
+            .filter((v) => v.id !== 'vid-playlist-plpwbflwshzsk');
+        }
       }
     } catch (e) {
       console.warn('[AdminService] Local video store hydration notice:', e);

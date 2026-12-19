@@ -6,15 +6,19 @@ import { AppColors, AppStyles } from '../core/theme';
 import { useAuth } from '../providers/AuthContext';
 import { AuthService } from '../services/authService';
 import { LoginScreen } from '../features/auth/LoginScreen';
+import { ProfileCompletionScreen } from '../features/profile/ProfileCompletionScreen';
 import { TenaliTopAppBar } from './TenaliTopAppBar';
 
 export function withAuthGuard<P extends object>(
   WrappedComponent: React.ComponentType<P>
 ): React.FC<P> {
   const Guarded: React.FC<P> = (props) => {
-    const { isAuthenticated } = useAuth();
+    const { isAuthenticated, needsProfileCompletion } = useAuth();
     if (!isAuthenticated) {
       return <LoginScreen />;
+    }
+    if (needsProfileCompletion && WrappedComponent !== (ProfileCompletionScreen as any)) {
+      return <ProfileCompletionScreen />;
     }
     return <WrappedComponent {...props} />;
   };
@@ -53,7 +57,7 @@ export function withAdminGuard<P extends object>(
     if (!isAuthenticated) {
       return <LoginScreen />;
     }
-    if (!isAdmin || AuthService.isLocalSession) {
+    if (!isAdmin || (AuthService.isLocalSession && !AuthService.isGoogleSession)) {
       return <AccessDeniedView />;
     }
     return <WrappedComponent {...props} />;

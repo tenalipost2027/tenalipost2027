@@ -18,9 +18,8 @@ export const AppConstants = {
   appSubtext: 'Excellence in Postal & Competitive Exams',
 
   // The only authorized administrator email
-  authorizedAdminEmail: 'tenaliexampublishers26@gmail.com',
-  initialAdminEmail: 'tenaliexampublishers26@gmail.com',
-  legacyAdminEmail: 'tenaliexamspublishers26@gmail.com',
+  authorizedAdminEmail: 'tenalipost2027@gmail.com',
+  initialAdminEmail: 'tenalipost2027@gmail.com',
 
   exams: [
     {
@@ -66,11 +65,12 @@ export const AppConstants = {
     { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी' },
   ] as LanguageMeta[],
 
-  // Supabase Project Configuration
-  supabaseUrl:
-    process.env.EXPO_PUBLIC_SUPABASE_URL ||
-    'https://nrlsqwvpbrinbagwzrfk.supabase.co',
-  supabaseAnonKey:
-    process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ||
-    'sb_publishable_KY5GqZ_BF7glQXNvg53RvQ_wVt_pSe_',
+  // Supabase Project Configuration (set in .env.local)
+  supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL || '',
+  supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '',
+
+  // Standalone Google OAuth Client IDs (set in .env.local)
+  googleWebClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '',
+  googleAndroidClientId: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || '',
+  googleIosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || '',
 };

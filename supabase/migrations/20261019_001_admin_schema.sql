@@ -32,7 +32,7 @@ BEGIN
         SELECT 1 FROM public.admin_users 
         WHERE user_id = auth.uid()
     ) OR (
-        auth.jwt() ->> 'email' = 'tenaliexamspublishers26@gmail.com'
+        auth.jwt() ->> 'email' = 'tenalipost2027@gmail.com'
     );
 END;
 $$;
@@ -529,7 +529,7 @@ BEGIN
     ON CONFLICT (id) DO NOTHING;
 
     -- If designated admin email, auto-promote to admin_users table
-    IF NEW.email = 'tenaliexamspublishers26@gmail.com' THEN
+    IF NEW.email = 'tenalipost2027@gmail.com' THEN
         INSERT INTO public.admin_users (user_id, email, role)
         VALUES (NEW.id, NEW.email, 'superadmin')
         ON CONFLICT (user_id) DO NOTHING;

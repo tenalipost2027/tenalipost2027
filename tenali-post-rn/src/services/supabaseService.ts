@@ -1,4 +1,5 @@
 import 'react-native-url-polyfill/auto';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { AppConstants } from '../core/constants';
@@ -36,7 +37,7 @@ class SupabaseServiceClass {
             storage: AsyncStorage,
             autoRefreshToken: true,
             persistSession: true,
-            detectSessionInUrl: false,
+            detectSessionInUrl: Platform.OS === 'web',
           },
         });
         this._isInitialized = true;

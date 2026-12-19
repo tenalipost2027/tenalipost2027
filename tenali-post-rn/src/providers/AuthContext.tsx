@@ -18,6 +18,12 @@ interface AuthContextValue {
   updateProfile: (fullName: string, phoneNumber: string, location: string) => Promise<boolean>;
   resetPasswordForEmail: (email: string) => Promise<boolean>;
   signInWithGoogle: (redirectTo?: string) => Promise<string | null>;
+  completeGoogleSignIn: (googleUser: {
+    id: string;
+    email: string;
+    name?: string;
+    picture?: string;
+  }) => Promise<boolean>;
   signOut: () => Promise<void>;
 }
 
@@ -146,6 +152,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const completeGoogleSignIn = async (googleUser: {
+    id: string;
+    email: string;
+    name?: string;
+    picture?: string;
+  }) => {
+    setIsLoading(true);
+    setErrorMessage(null);
+    try {
+      const profile = await AuthService.signInWithGoogleProfile(googleUser);
+      setUser(profile);
+      await StreakService.recordLogin(profile.id);
+      return true;
+    } catch (e: any) {
+      setErrorMessage(e?.message ?? String(e));
+      return false;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const signOut = async () => {
     setIsLoading(true);
     try {
@@ -173,6 +200,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         updateProfile,
         resetPasswordForEmail,
         signInWithGoogle,
+        completeGoogleSignIn,
         signOut,
       }}
     >

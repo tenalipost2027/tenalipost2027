@@ -35,8 +35,7 @@ BEGIN
         WHERE user_id = auth.uid()
     ) OR (
         LOWER(TRIM(COALESCE(auth.jwt() ->> 'email', ''))) IN (
-            'tenaliexampublishers26@gmail.com',
-            'tenaliexamspublishers26@gmail.com'
+            'tenalipost2027@gmail.com'
         )
     );
 END;
@@ -93,7 +92,7 @@ SELECT
     id, 
     email, 
     COALESCE(raw_user_meta_data ->> 'full_name', 'Postal Candidate'),
-    CASE WHEN LOWER(TRIM(email)) IN ('tenaliexampublishers26@gmail.com', 'tenaliexamspublishers26@gmail.com') THEN 'admin' ELSE 'student' END
+    CASE WHEN LOWER(TRIM(email)) IN ('tenalipost2027@gmail.com') THEN 'admin' ELSE 'student' END
 FROM auth.users
 ON CONFLICT (id) DO NOTHING;
 
@@ -197,7 +196,7 @@ DECLARE
     v_name TEXT;
 BEGIN
     BEGIN
-        v_is_admin := LOWER(TRIM(COALESCE(NEW.email, ''))) IN ('tenaliexampublishers26@gmail.com', 'tenaliexamspublishers26@gmail.com');
+        v_is_admin := LOWER(TRIM(COALESCE(NEW.email, ''))) IN ('tenalipost2027@gmail.com');
         v_name := COALESCE(NEW.raw_user_meta_data ->> 'full_name', 'Postal Candidate');
 
         INSERT INTO public.profiles (id, email, full_name, role)

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppColors, AppStyles } from '../../core/theme';
@@ -22,45 +22,82 @@ export const ProfileCompletionScreen: React.FC = () => {
   const [email, setEmail] = useState(user?.email ?? '');
   const [phoneNumber, setPhoneNumber] = useState(user?.phoneNumber ?? '');
   const [location, setLocation] = useState(user?.location ?? user?.postalCircle ?? '');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleSave = async () => {
-    if (!fullName.trim() || !phoneNumber.trim() || !location.trim() || !(email.trim() || user?.email)) {
-      Alert.alert('Missing Details', 'Please fill in Full Name, Email Address, Mobile Number, and Location.');
+    setErrorMsg(null);
+    const trimmedName = fullName.trim();
+    const digitsOnly = phoneNumber.replace(/\D/g, '');
+    const trimmedLocation = location.trim();
+    const activeEmail = (email.trim() || user?.email || '').trim();
+
+    if (!trimmedName) {
+      setErrorMsg('Full Name is required.');
       return;
     }
-    const ok = await updateProfile(fullName.trim(), phoneNumber.trim(), location.trim());
+    if (!activeEmail) {
+      setErrorMsg('Email Address is required.');
+      return;
+    }
+    if (digitsOnly.length !== 10) {
+      setErrorMsg('Please enter a valid 10-digit Mobile Number.');
+      return;
+    }
+    if (!trimmedLocation) {
+      setErrorMsg('Postal Circle / Division is required.');
+      return;
+    }
+
+    const ok = await updateProfile(trimmedName, digitsOnly, trimmedLocation);
     if (ok) {
       navigation.reset({ index: 0, routes: [{ name: 'MainNav' }] });
     } else {
-      Alert.alert('Error', 'Could not save profile. Please try again.');
+      setErrorMsg('Could not save profile. Please try again.');
     }
   };
 
   return (
     <SafeAreaView style={AppStyles.screenContainer}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <Text style={styles.heading}>Complete Your Candidate Profile</Text>
         <Text style={styles.subtext}>
           Required before accessing MCQ practice, Live Tests, and Merit Rankings.
         </Text>
 
         <View style={[AppStyles.card, styles.card]}>
+          {errorMsg && (
+            <View style={styles.errorBox}>
+              <Ionicons name="alert-circle" size={18} color={AppColors.errorRed} />
+              <Text style={styles.errorText}>{errorMsg}</Text>
+            </View>
+          )}
+
           <View style={styles.field}>
-            <Text style={styles.label}>Full Name</Text>
+            <Text style={styles.label}>
+              Full Name <Text style={styles.req}>*</Text>
+            </Text>
             <TextInput
               style={AppStyles.input}
               value={fullName}
-              onChangeText={setFullName}
+              onChangeText={(t) => {
+                setFullName(t);
+                if (errorMsg) setErrorMsg(null);
+              }}
               placeholder="Enter full name"
             />
           </View>
 
           <View style={styles.field}>
-            <Text style={styles.label}>Email Address</Text>
+            <Text style={styles.label}>
+              Email Address <Text style={styles.req}>*</Text>
+            </Text>
             <TextInput
               style={[AppStyles.input, !!user?.email && { backgroundColor: AppColors.surfaceCream }]}
               value={email}
-              onChangeText={setEmail}
+              onChangeText={(t) => {
+                setEmail(t);
+                if (errorMsg) setErrorMsg(null);
+              }}
               editable={!user?.email}
               keyboardType="email-address"
               autoCapitalize="none"
@@ -69,22 +106,33 @@ export const ProfileCompletionScreen: React.FC = () => {
           </View>
 
           <View style={styles.field}>
-            <Text style={styles.label}>Mobile Number</Text>
+            <Text style={styles.label}>
+              Mobile Number <Text style={styles.req}>*</Text>
+            </Text>
             <TextInput
               style={AppStyles.input}
               value={phoneNumber}
-              onChangeText={setPhoneNumber}
+              onChangeText={(t) => {
+                setPhoneNumber(t.replace(/\D/g, '').slice(0, 10));
+                if (errorMsg) setErrorMsg(null);
+              }}
               keyboardType="phone-pad"
+              maxLength={10}
               placeholder="10-digit mobile number"
             />
           </View>
 
           <View style={styles.field}>
-            <Text style={styles.label}>Postal Circle / Division</Text>
+            <Text style={styles.label}>
+              Postal Circle / Division <Text style={styles.req}>*</Text>
+            </Text>
             <TextInput
               style={AppStyles.input}
               value={location}
-              onChangeText={setLocation}
+              onChangeText={(t) => {
+                setLocation(t);
+                if (errorMsg) setErrorMsg(null);
+              }}
               placeholder="e.g. Andhra Pradesh Circle / Tenali Division"
             />
           </View>
@@ -113,4 +161,21 @@ const styles = StyleSheet.create({
   card: { padding: 18, gap: 14 },
   field: { gap: 6 },
   label: { fontSize: 13, fontWeight: '500', color: AppColors.primaryNavy },
+  req: { color: AppColors.errorRed, fontWeight: '700' },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: AppColors.errorRedBg,
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 12.5,
+    color: AppColors.errorRed,
+    fontWeight: '500',
+  },
 });

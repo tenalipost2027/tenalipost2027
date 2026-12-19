@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppConstants } from '../core/constants';
 import {
   isUserAdmin,
@@ -6,10 +7,13 @@ import {
 } from '../models';
 import { SupabaseService } from './supabaseService';
 
+const GOOGLE_SESSION_KEY = '@tenali_google_session_v1';
+
 class AuthServiceClass {
   private _currentUser: UserProfile | null = null;
   private _isAdmin = false;
   private _isLocalSession = false;
+  private _isGoogleSession = false;
 
   get currentUser(): UserProfile | null {
     return this._currentUser;
@@ -23,19 +27,38 @@ class AuthServiceClass {
   get isLocalSession(): boolean {
     return this._isLocalSession;
   }
+  get isGoogleSession(): boolean {
+    return this._isGoogleSession;
+  }
 
   isAuthorizedAdminEmail(email?: string | null): boolean {
     if (!email) return false;
     const normalized = email.trim().toLowerCase();
-    return (
-      normalized === AppConstants.authorizedAdminEmail.toLowerCase() ||
-      normalized === AppConstants.legacyAdminEmail.toLowerCase()
-    );
+    return normalized === AppConstants.authorizedAdminEmail.toLowerCase();
   }
 
   async restoreSession(): Promise<UserProfile | null> {
-    if (this._isLocalSession && this._currentUser) {
+    if ((this._isLocalSession || this._isGoogleSession) && this._currentUser) {
       return this._currentUser;
+    }
+
+    try {
+      const savedGoogle = await AsyncStorage.getItem(GOOGLE_SESSION_KEY);
+      if (savedGoogle) {
+        const parsed = JSON.parse(savedGoogle) as UserProfile;
+        if (parsed?.id && parsed?.email) {
+          this._isGoogleSession = true;
+          this._isLocalSession = false;
+          this._isAdmin = this.isAuthorizedAdminEmail(parsed.email);
+          this._currentUser = {
+            ...parsed,
+            role: this._isAdmin ? 'admin' : 'student',
+          };
+          return this._currentUser;
+        }
+      }
+    } catch {
+      // ignore local read error
     }
 
     const client = SupabaseService.client;
@@ -178,22 +201,38 @@ class AuthServiceClass {
   }
 
   async saveProfile(profile: UserProfile): Promise<UserProfile> {
-    const client = SupabaseService.client;
-    this._currentUser = profile;
+    const updatedProfile: UserProfile = {
+      ...profile,
+      fullName: profile.fullName.trim(),
+      phoneNumber: profile.phoneNumber?.trim() ?? null,
+      location: profile.location?.trim() ?? null,
+      postalCircle: profile.location?.trim() ?? profile.postalCircle ?? null,
+    };
+    this._currentUser = updatedProfile;
 
+    if (this._isGoogleSession) {
+      try {
+        await AsyncStorage.setItem(GOOGLE_SESSION_KEY, JSON.stringify(updatedProfile));
+      } catch {
+        // ignore local storage error
+      }
+      return updatedProfile;
+    }
+
+    const client = SupabaseService.client;
     if (client && !this._isLocalSession) {
       const { error } = await client.from('profiles').upsert({
-        id: profile.id,
-        email: profile.email,
-        full_name: profile.fullName.trim(),
-        phone_number: profile.phoneNumber?.trim() ?? null,
-        location: profile.location?.trim() ?? null,
+        id: updatedProfile.id,
+        email: updatedProfile.email,
+        full_name: updatedProfile.fullName,
+        phone_number: updatedProfile.phoneNumber,
+        location: updatedProfile.location,
         updated_at: new Date().toISOString(),
       });
       if (error) throw error;
     }
 
-    return profile;
+    return updatedProfile;
   }
 
   async verifyAdminStatus(userId: string, email?: string | null): Promise<boolean> {
@@ -255,15 +294,53 @@ class AuthServiceClass {
     return data?.url ?? null;
   }
 
+  async signInWithGoogleProfile(googleUser: {
+    id: string;
+    email: string;
+    name?: string;
+    picture?: string;
+  }): Promise<UserProfile> {
+    const email = (googleUser.email || '').trim().toLowerCase();
+    if (!email) {
+      throw new Error('Google account did not return an email address.');
+    }
+    const adminCheck = this.isAuthorizedAdminEmail(email);
+    const profile: UserProfile = {
+      id: `google_${googleUser.id}`,
+      email,
+      fullName: googleUser.name || email.split('@')[0],
+      phoneNumber: null,
+      location: null,
+      role: adminCheck ? 'admin' : 'student',
+      createdAt: new Date().toISOString(),
+    };
+    this._isGoogleSession = true;
+    this._isLocalSession = false;
+    this._isAdmin = adminCheck;
+    this._currentUser = profile;
+    try {
+      await AsyncStorage.setItem(GOOGLE_SESSION_KEY, JSON.stringify(profile));
+    } catch {
+      // ignore storage warning
+    }
+    return profile;
+  }
+
   async signOut(): Promise<void> {
     const client = SupabaseService.client;
-    if (client && !this._isLocalSession) {
+    if (client && !this._isLocalSession && !this._isGoogleSession) {
       try {
         await client.auth.signOut();
       } catch (e) {
         console.warn('[AuthService] Error during signOut:', e);
       }
     }
+    try {
+      await AsyncStorage.removeItem(GOOGLE_SESSION_KEY);
+    } catch {
+      // ignore
+    }
+    this._isGoogleSession = false;
     this._isLocalSession = false;
     this._currentUser = null;
     this._isAdmin = false;

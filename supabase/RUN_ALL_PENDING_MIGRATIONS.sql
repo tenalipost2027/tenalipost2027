@@ -12,8 +12,7 @@ SET search_path = public
 AS $$
   SELECT COALESCE(
     lower(auth.jwt() ->> 'email') IN (
-      'tenaliexampublishers26@gmail.com',
-      'tenaliexamspublishers26@gmail.com'
+      'tenalipost2027@gmail.com'
     )
     OR (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
     OR (auth.jwt() -> 'user_metadata' ->> 'role') = 'admin',
