@@ -25,6 +25,14 @@
     },
     "web": {
       "favicon": "./assets/images/tenali_post_logo.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "a4424339-4065-4c24-9839-349ec34cddc2"
+      }
+    },
+    "plugins": [
+      "expo-font"
+    ]
   }
 }

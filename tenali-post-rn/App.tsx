@@ -39,6 +39,31 @@ import { AdminContentScreen } from './src/features/admin/AdminContentScreen';
 import { AdminVideosScreen } from './src/features/admin/AdminVideosScreen';
 import { AdminHomeBannersScreen } from './src/features/admin/AdminHomeBannersScreen';
 import { AdminSuggestionsScreen } from './src/features/admin/AdminSuggestionsScreen';
+import { withAdminGuard, withAuthGuard } from './src/shared/AuthGuard';
+
+const GuardedProfileCompletion = withAuthGuard(ProfileCompletionScreen);
+const GuardedMainNav = withAuthGuard(MainNavScreen);
+const GuardedProfile = withAuthGuard(ProfileScreen);
+const GuardedNotifications = withAuthGuard(NotificationsScreen);
+const GuardedChapterList = withAuthGuard(ChapterListScreen);
+const GuardedMcqPractice = withAuthGuard(McqPracticeScreen);
+const GuardedLiveTestRunner = withAuthGuard(LiveTestRunnerScreen);
+const GuardedLiveTestResult = withAuthGuard(LiveTestResultScreen);
+const GuardedProtectedPdfViewer = withAuthGuard(ProtectedPdfViewerScreen);
+const GuardedVideoPlayer = withAuthGuard(VideoPlayerScreen);
+
+const GuardedAdminDashboard = withAdminGuard(AdminDashboardScreen);
+const GuardedAdminMcq = withAdminGuard(AdminMcqScreen);
+const GuardedAdminLiveTests = withAdminGuard(AdminLiveTestsScreen);
+const GuardedAdminNotes = withAdminGuard(AdminNotesScreen);
+const GuardedAdminStudents = withAdminGuard(AdminStudentsScreen);
+const GuardedAdminAnnouncements = withAdminGuard(AdminAnnouncementsScreen);
+const GuardedAdminSettings = withAdminGuard(AdminSettingsScreen);
+const GuardedAdminAuditLog = withAdminGuard(AdminAuditLogScreen);
+const GuardedAdminContent = withAdminGuard(AdminContentScreen);
+const GuardedAdminVideos = withAdminGuard(AdminVideosScreen);
+const GuardedAdminHomeBanners = withAdminGuard(AdminHomeBannersScreen);
+const GuardedAdminSuggestions = withAdminGuard(AdminSuggestionsScreen);
 
 const Stack = createNativeStackNavigator();
 
@@ -145,29 +170,29 @@ export default function App() {
           >
             <Stack.Screen name="Splash" component={SplashScreen} />
             <Stack.Screen name="Login" component={LoginScreen} />
-            <Stack.Screen name="ProfileCompletion" component={ProfileCompletionScreen} />
-            <Stack.Screen name="MainNav" component={MainNavScreen} />
-            <Stack.Screen name="Profile" component={ProfileScreen} />
-            <Stack.Screen name="Notifications" component={NotificationsScreen} />
-            <Stack.Screen name="ChapterList" component={ChapterListScreen} />
-            <Stack.Screen name="McqPractice" component={McqPracticeScreen} />
-            <Stack.Screen name="LiveTestRunner" component={LiveTestRunnerScreen} />
-            <Stack.Screen name="LiveTestResult" component={LiveTestResultScreen} />
-            <Stack.Screen name="ProtectedPdfViewer" component={ProtectedPdfViewerScreen} />
-            <Stack.Screen name="VideoPlayer" component={VideoPlayerScreen} />
+            <Stack.Screen name="ProfileCompletion" component={GuardedProfileCompletion} />
+            <Stack.Screen name="MainNav" component={GuardedMainNav} />
+            <Stack.Screen name="Profile" component={GuardedProfile} />
+            <Stack.Screen name="Notifications" component={GuardedNotifications} />
+            <Stack.Screen name="ChapterList" component={GuardedChapterList} />
+            <Stack.Screen name="McqPractice" component={GuardedMcqPractice} />
+            <Stack.Screen name="LiveTestRunner" component={GuardedLiveTestRunner} />
+            <Stack.Screen name="LiveTestResult" component={GuardedLiveTestResult} />
+            <Stack.Screen name="ProtectedPdfViewer" component={GuardedProtectedPdfViewer} />
+            <Stack.Screen name="VideoPlayer" component={GuardedVideoPlayer} />
 
-            <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
-            <Stack.Screen name="AdminMcq" component={AdminMcqScreen} />
-            <Stack.Screen name="AdminLiveTests" component={AdminLiveTestsScreen} />
-            <Stack.Screen name="AdminNotes" component={AdminNotesScreen} />
-            <Stack.Screen name="AdminStudents" component={AdminStudentsScreen} />
-            <Stack.Screen name="AdminAnnouncements" component={AdminAnnouncementsScreen} />
-            <Stack.Screen name="AdminSettings" component={AdminSettingsScreen} />
-            <Stack.Screen name="AdminAuditLog" component={AdminAuditLogScreen} />
-            <Stack.Screen name="AdminContent" component={AdminContentScreen} />
-            <Stack.Screen name="AdminVideos" component={AdminVideosScreen} />
-            <Stack.Screen name="AdminHomeBanners" component={AdminHomeBannersScreen} />
-            <Stack.Screen name="AdminSuggestions" component={AdminSuggestionsScreen} />
+            <Stack.Screen name="AdminDashboard" component={GuardedAdminDashboard} />
+            <Stack.Screen name="AdminMcq" component={GuardedAdminMcq} />
+            <Stack.Screen name="AdminLiveTests" component={GuardedAdminLiveTests} />
+            <Stack.Screen name="AdminNotes" component={GuardedAdminNotes} />
+            <Stack.Screen name="AdminStudents" component={GuardedAdminStudents} />
+            <Stack.Screen name="AdminAnnouncements" component={GuardedAdminAnnouncements} />
+            <Stack.Screen name="AdminSettings" component={GuardedAdminSettings} />
+            <Stack.Screen name="AdminAuditLog" component={GuardedAdminAuditLog} />
+            <Stack.Screen name="AdminContent" component={GuardedAdminContent} />
+            <Stack.Screen name="AdminVideos" component={GuardedAdminVideos} />
+            <Stack.Screen name="AdminHomeBanners" component={GuardedAdminHomeBanners} />
+            <Stack.Screen name="AdminSuggestions" component={GuardedAdminSuggestions} />
           </Stack.Navigator>
         </NavigationContainer>
       </AppProviders>

@@ -64,61 +64,13 @@ class AuthServiceClass {
   async signInWithPassword(email: string, password: string): Promise<UserProfile> {
     const client = SupabaseService.client;
     const trimmedEmail = email.trim();
-
-    if (trimmedEmail.toLowerCase() === AppConstants.exampleLoginEmail) {
-      if (password !== AppConstants.exampleLoginPassword) {
-        throw new Error(
-          `Invalid password for ${AppConstants.exampleLoginEmail}. Use ${AppConstants.exampleLoginPassword}.`
-        );
-      }
-      this._isLocalSession = true;
-      this._isAdmin = false;
-      this._currentUser = {
-        id: 'example-student-01',
-        email: AppConstants.exampleLoginEmail,
-        fullName: 'Student Candidate',
-        phoneNumber: '9876543210',
-        location: 'Tenali Postal Division',
-        postalCircle: 'Andhra Pradesh Circle',
-        role: 'student',
-        createdAt: new Date().toISOString(),
-      };
-      return this._currentUser;
+    if (!trimmedEmail || !password) {
+      throw new Error('Email and password are required.');
     }
-
-    if (
-      this.isAuthorizedAdminEmail(trimmedEmail) &&
-      password === AppConstants.exampleAdminPassword
-    ) {
-      this._isLocalSession = true;
-      this._isAdmin = true;
-      this._currentUser = {
-        id: 'admin-01',
-        email: AppConstants.authorizedAdminEmail,
-        fullName: 'Tenali Postal Admin',
-        phoneNumber: '9988776655',
-        location: 'Headquarters',
-        postalCircle: 'Headquarters',
-        role: 'admin',
-        createdAt: new Date().toISOString(),
-      };
-      return this._currentUser;
-    }
-
     if (!client) {
-      this._isLocalSession = true;
-      const adminCheck = this.isAuthorizedAdminEmail(trimmedEmail);
-      this._isAdmin = adminCheck;
-      this._currentUser = {
-        id: adminCheck ? 'admin-01' : `user-${trimmedEmail.length}`,
-        email: trimmedEmail,
-        fullName: adminCheck ? 'Tenali Postal Admin' : 'Postal Candidate',
-        phoneNumber: null,
-        location: null,
-        role: adminCheck ? 'admin' : 'student',
-        createdAt: new Date().toISOString(),
-      };
-      return this._currentUser;
+      throw new Error(
+        'Authentication service is unavailable. Please check your internet connection and Supabase configuration.'
+      );
     }
 
     const { data, error } = await client.auth.signInWithPassword({
@@ -246,25 +198,26 @@ class AuthServiceClass {
 
   async verifyAdminStatus(userId: string, email?: string | null): Promise<boolean> {
     const client = SupabaseService.client;
-    if (client) {
-      try {
-        const { data: userRow } = await client
-          .from('users')
-          .select('role')
-          .eq('id', userId)
-          .maybeSingle();
-        if (userRow && String(userRow.role ?? '').toLowerCase() === 'admin') {
-          return true;
-        }
-      } catch {
-        // ignore
-      }
-    }
-
-    if (!this.isAuthorizedAdminEmail(email)) return false;
-    if (!client) return this.isAuthorizedAdminEmail(email);
+    if (!client || this._isLocalSession) return false;
 
     try {
+      const { data: authData, error: authErr } = await client.auth.getUser();
+      if (authErr || !authData.user || authData.user.id !== userId) {
+        return false;
+      }
+
+      const verifiedEmail = authData.user.email ?? email;
+      const { data: userRow } = await client
+        .from('users')
+        .select('role')
+        .eq('id', userId)
+        .maybeSingle();
+      if (userRow && String(userRow.role ?? '').toLowerCase() === 'admin') {
+        return true;
+      }
+
+      if (!this.isAuthorizedAdminEmail(verifiedEmail)) return false;
+
       const { data: adminRow } = await client
         .from('admin_users')
         .select('user_id, role')
@@ -272,12 +225,34 @@ class AuthServiceClass {
         .maybeSingle();
       if (adminRow) return true;
 
-      const { data } = await client.auth.getUser();
-      if (this.isAuthorizedAdminEmail(data.user?.email)) return true;
+      return this.isAuthorizedAdminEmail(verifiedEmail);
     } catch {
-      return this.isAuthorizedAdminEmail(email);
+      return false;
     }
-    return false;
+  }
+
+  async resetPasswordForEmail(email: string): Promise<void> {
+    const client = SupabaseService.client;
+    const trimmed = email.trim();
+    if (!trimmed) throw new Error('Email address is required.');
+    if (!client) {
+      throw new Error('Authentication service is unavailable.');
+    }
+    const { error } = await client.auth.resetPasswordForEmail(trimmed);
+    if (error) throw error;
+  }
+
+  async signInWithGoogle(redirectTo?: string): Promise<string | null> {
+    const client = SupabaseService.client;
+    if (!client) {
+      throw new Error('Authentication service is unavailable.');
+    }
+    const { data, error } = await client.auth.signInWithOAuth({
+      provider: 'google',
+      options: redirectTo ? { redirectTo } : undefined,
+    });
+    if (error) throw error;
+    return data?.url ?? null;
   }
 
   async signOut(): Promise<void> {

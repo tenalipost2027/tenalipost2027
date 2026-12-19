@@ -73,10 +73,4 @@ export const AppConstants = {
   supabaseAnonKey:
     process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ||
     'sb_publishable_KY5GqZ_BF7glQXNvg53RvQ_wVt_pSe_',
-
-  // Student & Admin Login Credentials for quick access
-  exampleLoginEmail: 'student@example.com',
-  exampleLoginPassword: 'Password@123',
-  exampleAdminEmail: 'tenaliexampublishers26@gmail.com',
-  exampleAdminPassword: 'Admin@123',
 };

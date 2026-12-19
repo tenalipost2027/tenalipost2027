@@ -16,6 +16,8 @@ import { AppConstants } from '../../core/constants';
 import { useAuth } from '../../providers/AuthContext';
 import { useLmsAdmin } from '../../providers/LmsAdminContext';
 import { SupabaseService } from '../../services/supabaseService';
+import { AuthService } from '../../services/authService';
+import { isProfileComplete } from '../../models';
 
 const SPLASH_BG = require('../../../assets/images/splash_bg.jpg');
 const LOGO_IMG = require('../../../assets/images/tenali_post_logo.png');
@@ -81,8 +83,10 @@ export const SplashScreen: React.FC = () => {
       await Promise.all([minDelay, Promise.race([initWork, maxWait])]);
       if (!mounted) return;
 
-      if (isAuthenticated) {
-        if (needsProfileCompletion) {
+      const authed = AuthService.isAuthenticated;
+      const needsCompletion = authed && !isProfileComplete(AuthService.currentUser);
+      if (authed) {
+        if (needsCompletion) {
           navigation.reset({ index: 0, routes: [{ name: 'ProfileCompletion' }] });
         } else {
           navigation.reset({ index: 0, routes: [{ name: 'MainNav' }] });

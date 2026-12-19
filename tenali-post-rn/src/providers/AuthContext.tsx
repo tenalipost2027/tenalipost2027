@@ -16,6 +16,8 @@ interface AuthContextValue {
   signInWithPassword: (email: string, password: string) => Promise<boolean>;
   signUp: (fullName: string, email: string, password: string) => Promise<boolean>;
   updateProfile: (fullName: string, phoneNumber: string, location: string) => Promise<boolean>;
+  resetPasswordForEmail: (email: string) => Promise<boolean>;
+  signInWithGoogle: (redirectTo?: string) => Promise<string | null>;
   signOut: () => Promise<void>;
 }
 
@@ -117,6 +119,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const resetPasswordForEmail = async (email: string) => {
+    setIsLoading(true);
+    setErrorMessage(null);
+    try {
+      await AuthService.resetPasswordForEmail(email);
+      return true;
+    } catch (e: any) {
+      setErrorMessage(e?.message ?? String(e));
+      return false;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const signInWithGoogle = async (redirectTo?: string) => {
+    setIsLoading(true);
+    setErrorMessage(null);
+    try {
+      return await AuthService.signInWithGoogle(redirectTo);
+    } catch (e: any) {
+      setErrorMessage(e?.message ?? String(e));
+      return null;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const signOut = async () => {
     setIsLoading(true);
     try {
@@ -142,6 +171,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signInWithPassword,
         signUp,
         updateProfile,
+        resetPasswordForEmail,
+        signInWithGoogle,
         signOut,
       }}
     >

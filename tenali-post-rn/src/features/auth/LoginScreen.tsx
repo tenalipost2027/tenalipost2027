@@ -193,54 +193,6 @@ export const LoginScreen: React.FC = () => {
               )}
             </TouchableOpacity>
           </View>
-
-          <View style={[AppStyles.card, styles.demoCard]}>
-            <Text style={styles.demoTitle}>Quick Login Access</Text>
-            <View style={styles.demoRow}>
-              <TouchableOpacity
-                style={[AppStyles.outlinedButton, { flex: 1 }]}
-                onPress={() =>
-                  handleQuickLogin(
-                    AppConstants.exampleLoginEmail,
-                    AppConstants.exampleLoginPassword
-                  )
-                }
-                disabled={isLoading}
-              >
-                <Ionicons name="school-outline" size={16} color={AppColors.primaryNavy} />
-                <Text style={[AppStyles.outlinedButtonText, { marginLeft: 6 }]}>
-                  Student Login
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[AppStyles.navyButton, { flex: 1 }]}
-                onPress={() =>
-                  handleQuickLogin(
-                    AppConstants.exampleAdminEmail,
-                    AppConstants.exampleAdminPassword
-                  )
-                }
-                disabled={isLoading}
-              >
-                <Ionicons
-                  name="shield-checkmark-outline"
-                  size={16}
-                  color={AppColors.surfaceWhite}
-                />
-                <Text
-                  style={{
-                    color: AppColors.surfaceWhite,
-                    fontWeight: '500',
-                    marginLeft: 6,
-                    fontSize: 13,
-                  }}
-                >
-                  Admin Login
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
