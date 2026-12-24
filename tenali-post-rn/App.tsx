@@ -152,6 +152,21 @@ export default function App() {
   });
 
   useEffect(() => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const hash = window.location.hash || '';
+      const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+      let adminPending = false;
+      try {
+        const ts = Number(window.localStorage.getItem('tenali_admin_oauth_pending') || '0');
+        adminPending = ts > 0 && Date.now() - ts < 3 * 60 * 1000;
+      } catch {}
+      if (isLocal && window.location.pathname === '/' && hash.includes('id_token=') && (!window.opener || adminPending)) {
+        if (!window.opener) {
+          window.location.replace('/admin.html' + window.location.search + hash);
+          return;
+        }
+      }
+    }
     if (fontsLoaded || fontError) {
       try {
         applyGlobalFont();

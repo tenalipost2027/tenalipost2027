@@ -113,6 +113,26 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
   });
 
   useEffect(() => {
+    if (!adminPortal || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const hash = window.location.hash || '';
+    if (!hash.includes('id_token=')) return;
+    const params = new URLSearchParams(hash.replace(/^#/, ''));
+    const idToken = params.get('id_token');
+    if (!idToken) return;
+    let storedNonce: string | undefined;
+    try {
+      storedNonce = window.sessionStorage.getItem('tenali_admin_oauth_nonce') || undefined;
+      window.sessionStorage.removeItem('tenali_admin_oauth_nonce');
+      window.localStorage.removeItem('tenali_admin_oauth_pending');
+    } catch {}
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    setGoogleBusy(true);
+    completeGoogleSignIn({ idToken, nonce: storedNonce })
+      .catch((e: any) => setLocalError(e?.message ?? String(e)))
+      .finally(() => setGoogleBusy(false));
+  }, [adminPortal]);
+
+  useEffect(() => {
     const finishGoogle = async () => {
       if (googleResponse?.type !== 'success') return;
       const idToken = googleResponse.params?.id_token || googleResponse.authentication?.idToken;
@@ -125,6 +145,10 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
       setLocalError(null);
       clearError();
       try {
+        try {
+          window.localStorage.removeItem('tenali_admin_oauth_pending');
+          window.sessionStorage.removeItem('tenali_admin_oauth_nonce');
+        } catch {}
         const ok = await completeGoogleSignIn({ idToken, nonce: nonce?.raw });
         if (ok) navigateAfterAuth();
       } catch (e: any) {
@@ -140,6 +164,15 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
   const navigateAfterAuth = () => {
     if (adminPortal) return;
     const current = AuthService.currentUser;
+    if (
+      Platform.OS === 'web' &&
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+      (AuthService.isAdmin || AuthService.isAuthorizedAdminEmail(current?.email))
+    ) {
+      window.location.replace('/admin.html');
+      return;
+    }
     if (current && !isProfileComplete(current)) {
       navigation.reset({ index: 0, routes: [{ name: 'ProfileCompletion' }] });
     } else {
@@ -334,14 +367,22 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
                   return;
                 }
                 try {
+                  if (adminPortal && Platform.OS === 'web' && typeof window !== 'undefined') {
+                    try {
+                      if (nonce?.raw) window.sessionStorage.setItem('tenali_admin_oauth_nonce', nonce.raw);
+                      window.localStorage.setItem('tenali_admin_oauth_pending', String(Date.now()));
+                    } catch {}
+                  }
                   setGoogleBusy(true);
                   const result = await promptGoogleAsync();
                   if (result.type !== 'success') {
+                    try { window.localStorage.removeItem('tenali_admin_oauth_pending'); } catch {}
                     renewNonce();
                     setGoogleBusy(false);
                   }
                   if (result.type === 'error') setLocalError('Google sign-in failed. Please try again.');
                 } catch {
+                  try { window.localStorage.removeItem('tenali_admin_oauth_pending'); } catch {}
                   renewNonce();
                   setGoogleBusy(false);
                   setLocalError('Could not open Google sign-in. Please try again.');
