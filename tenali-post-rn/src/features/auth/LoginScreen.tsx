@@ -107,6 +107,7 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
     androidClientId: AppConstants.googleAndroidClientId || 'unconfigured-android-client-id',
     iosClientId: AppConstants.googleIosClientId || 'unconfigured-ios-client-id',
     scopes: ['openid', 'profile', 'email'],
+    selectAccount: true,
     extraParams: nonce ? { nonce: nonce.hash } : undefined,
   });
 
