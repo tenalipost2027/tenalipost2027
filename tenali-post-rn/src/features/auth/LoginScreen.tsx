@@ -39,7 +39,7 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
 
   const [isSignUp, setIsSignUp] = useState(false);
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(adminPortal ? AppConstants.authorizedAdminEmail : '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -107,6 +107,7 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
     androidClientId: AppConstants.googleAndroidClientId || 'unconfigured-android-client-id',
     iosClientId: AppConstants.googleIosClientId || 'unconfigured-ios-client-id',
     scopes: ['openid', 'profile', 'email'],
+    loginHint: adminPortal ? AppConstants.authorizedAdminEmail : undefined,
     selectAccount: true,
     extraParams: nonce ? { nonce: nonce.hash } : undefined,
   });
@@ -156,6 +157,13 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
     }
     if (!email.trim() || !email.includes('@')) {
       setLocalError('Please enter a valid email address.');
+      return;
+    }
+    if (
+      adminPortal &&
+      email.trim().toLowerCase() !== AppConstants.authorizedAdminEmail.toLowerCase()
+    ) {
+      setLocalError(`Admin Panel sign-in is restricted to ${AppConstants.authorizedAdminEmail}.`);
       return;
     }
     if (password.length < 6) {
@@ -250,13 +258,19 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
             )}
 
             <View style={styles.field}>
-              <Text style={styles.label}>Email Address</Text>
+              <Text style={styles.label}>
+                {adminPortal ? 'Authorized Admin Email' : 'Email Address'}
+              </Text>
               <TextInput
-                style={AppStyles.input}
+                style={[
+                  AppStyles.input,
+                  adminPortal && { backgroundColor: '#F3F4F6', color: AppColors.textPrimary },
+                ]}
                 placeholder="Enter your email"
                 placeholderTextColor={AppColors.textMuted}
                 keyboardType="email-address"
                 autoCapitalize="none"
+                editable={!adminPortal}
                 value={email}
                 onChangeText={setEmail}
               />
@@ -343,7 +357,11 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
                   resizeMode="contain"
                 />
               )}
-              <Text style={styles.googleBtnText}>Continue with Google</Text>
+              <Text style={styles.googleBtnText}>
+                {adminPortal
+                  ? `Continue with Google (${AppConstants.authorizedAdminEmail})`
+                  : 'Continue with Google'}
+              </Text>
             </TouchableOpacity>
             </>}
           </View>

@@ -171,16 +171,16 @@ function Gate() {
       if (roleError) throw roleError;
       if (!live) return;
       if (permitted === true) setVerified(user.id);
-      else setError('This account does not have administrator access.');
+      else setError(`Only tenalipost2027@gmail.com has administrator access (currently signed in as ${user.email || 'unknown'}).`);
     };
     check().catch(() => { if (live) setError('Could not verify administrator access.'); });
     return () => { live = false; };
   }, [ready, user?.id]);
 
   if (error) return <View style={styles.center}>
-    <Text style={{ fontSize: 18, fontWeight: '600' }}>{error}</Text>
+    <Text style={{ fontSize: 18, fontWeight: '600', textAlign: 'center', maxWidth: 420 }}>{error}</Text>
     <TouchableOpacity style={styles.action} onPress={() => window.location.reload()}><Text style={styles.label}>Retry</Text></TouchableOpacity>
-    {user && <TouchableOpacity style={styles.action} onPress={signOut}><Text style={styles.label}>Sign out</Text></TouchableOpacity>}
+    {user && <TouchableOpacity style={styles.action} onPress={signOut}><Text style={styles.label}>Sign out & use tenalipost2027@gmail.com</Text></TouchableOpacity>}
   </View>;
   if (ready && !user) return <NavigationContainer><Stack.Navigator screenOptions={{ headerShown: false }}>
     <Stack.Screen name="AdminLogin" component={AdminLogin} />
