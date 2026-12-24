@@ -7,6 +7,8 @@ import { AppColors } from '../core/theme';
 import { AppConstants } from '../core/constants';
 import { useNotifications } from '../providers/NotificationContext';
 
+export const DesktopAdminContext = React.createContext(false);
+
 interface Props {
   title?: string;
   showBack?: boolean;
@@ -21,13 +23,14 @@ export const TenaliTopAppBar: React.FC<Props> = ({
   rightAction,
 }) => {
   const navigation = useNavigation<any>();
+  const desktopAdmin = React.useContext(DesktopAdminContext);
   const { unreadCount } = useNotifications();
 
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
       <View style={styles.bar}>
         <View style={styles.leftRow}>
-          {showBack ? (
+          {showBack && (!desktopAdmin || navigation.canGoBack()) ? (
             <TouchableOpacity
               onPress={() => navigation.goBack()}
               style={styles.iconBtn}
@@ -42,11 +45,11 @@ export const TenaliTopAppBar: React.FC<Props> = ({
           ) : null}
 
           <View style={styles.brandRow}>
-            <Image
+            {!desktopAdmin && <Image
               source={require('../../assets/images/tenali_post_logo.png')}
               style={styles.logo}
               resizeMode="contain"
-            />
+            />}
             <View>
               <Text style={styles.title} numberOfLines={1}>
                 {title || AppConstants.appName}
@@ -60,7 +63,7 @@ export const TenaliTopAppBar: React.FC<Props> = ({
 
         <View style={styles.rightRow}>
           {rightAction}
-          <TouchableOpacity
+          {!desktopAdmin && <TouchableOpacity
             onPress={() => navigation.navigate('Notifications')}
             style={styles.bellBtn}
             hitSlop={8}
@@ -73,7 +76,7 @@ export const TenaliTopAppBar: React.FC<Props> = ({
                 </Text>
               </View>
             )}
-          </TouchableOpacity>
+          </TouchableOpacity>}
         </View>
       </View>
     </SafeAreaView>

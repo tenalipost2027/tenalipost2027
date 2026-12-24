@@ -27,19 +27,7 @@ import { LiveTestResultScreen } from './src/features/live_tests/LiveTestResultSc
 import { ProtectedPdfViewerScreen } from './src/features/notes/ProtectedPdfViewerScreen';
 import { VideoPlayerScreen } from './src/features/videos/VideoPlayerScreen';
 
-import { AdminDashboardScreen } from './src/features/admin/AdminDashboardScreen';
-import { AdminMcqScreen } from './src/features/admin/AdminMcqScreen';
-import { AdminLiveTestsScreen } from './src/features/admin/AdminLiveTestsScreen';
-import { AdminNotesScreen } from './src/features/admin/AdminNotesScreen';
-import { AdminStudentsScreen } from './src/features/admin/AdminStudentsScreen';
-import { AdminAnnouncementsScreen } from './src/features/admin/AdminAnnouncementsScreen';
-import { AdminSettingsScreen } from './src/features/admin/AdminSettingsScreen';
-import { AdminAuditLogScreen } from './src/features/admin/AdminAuditLogScreen';
-import { AdminContentScreen } from './src/features/admin/AdminContentScreen';
-import { AdminVideosScreen } from './src/features/admin/AdminVideosScreen';
-import { AdminHomeBannersScreen } from './src/features/admin/AdminHomeBannersScreen';
-import { AdminSuggestionsScreen } from './src/features/admin/AdminSuggestionsScreen';
-import { withAdminGuard, withAuthGuard } from './src/shared/AuthGuard';
+import { withAuthGuard } from './src/shared/AuthGuard';
 
 const GuardedProfileCompletion = withAuthGuard(ProfileCompletionScreen);
 const GuardedMainNav = withAuthGuard(MainNavScreen);
@@ -52,18 +40,6 @@ const GuardedLiveTestResult = withAuthGuard(LiveTestResultScreen);
 const GuardedProtectedPdfViewer = withAuthGuard(ProtectedPdfViewerScreen);
 const GuardedVideoPlayer = withAuthGuard(VideoPlayerScreen);
 
-const GuardedAdminDashboard = withAdminGuard(AdminDashboardScreen);
-const GuardedAdminMcq = withAdminGuard(AdminMcqScreen);
-const GuardedAdminLiveTests = withAdminGuard(AdminLiveTestsScreen);
-const GuardedAdminNotes = withAdminGuard(AdminNotesScreen);
-const GuardedAdminStudents = withAdminGuard(AdminStudentsScreen);
-const GuardedAdminAnnouncements = withAdminGuard(AdminAnnouncementsScreen);
-const GuardedAdminSettings = withAdminGuard(AdminSettingsScreen);
-const GuardedAdminAuditLog = withAdminGuard(AdminAuditLogScreen);
-const GuardedAdminContent = withAdminGuard(AdminContentScreen);
-const GuardedAdminVideos = withAdminGuard(AdminVideosScreen);
-const GuardedAdminHomeBanners = withAdminGuard(AdminHomeBannersScreen);
-const GuardedAdminSuggestions = withAdminGuard(AdminSuggestionsScreen);
 
 const Stack = createNativeStackNavigator();
 
@@ -223,18 +199,6 @@ export default function App() {
             <Stack.Screen name="ProtectedPdfViewer" component={GuardedProtectedPdfViewer} />
             <Stack.Screen name="VideoPlayer" component={GuardedVideoPlayer} />
 
-            <Stack.Screen name="AdminDashboard" component={GuardedAdminDashboard} />
-            <Stack.Screen name="AdminMcq" component={GuardedAdminMcq} />
-            <Stack.Screen name="AdminLiveTests" component={GuardedAdminLiveTests} />
-            <Stack.Screen name="AdminNotes" component={GuardedAdminNotes} />
-            <Stack.Screen name="AdminStudents" component={GuardedAdminStudents} />
-            <Stack.Screen name="AdminAnnouncements" component={GuardedAdminAnnouncements} />
-            <Stack.Screen name="AdminSettings" component={GuardedAdminSettings} />
-            <Stack.Screen name="AdminAuditLog" component={GuardedAdminAuditLog} />
-            <Stack.Screen name="AdminContent" component={GuardedAdminContent} />
-            <Stack.Screen name="AdminVideos" component={GuardedAdminVideos} />
-            <Stack.Screen name="AdminHomeBanners" component={GuardedAdminHomeBanners} />
-            <Stack.Screen name="AdminSuggestions" component={GuardedAdminSuggestions} />
           </Stack.Navigator>
         </NavigationContainer>
       </AppProviders>

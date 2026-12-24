@@ -245,7 +245,8 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     circle?: string;
     status?: string;
   }) => {
-    setStudents(await AdminService.getStudents(filters));
+    try { setStudents(await AdminService.getStudents(filters)); setErrorMessage(null); }
+    catch (e: any) { setErrorMessage(e?.message || 'Could not load students.'); }
   };
 
   const toggleStudentStatus = async (

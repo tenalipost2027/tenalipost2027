@@ -1,14 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
+import { Alert, TouchableOpacity } from '../../shared/AdminControls';
 import { Ionicons } from '@expo/vector-icons';
 import { AppColors, AppStyles } from '../../core/theme';
 import { TenaliTopAppBar } from '../../shared/TenaliTopAppBar';

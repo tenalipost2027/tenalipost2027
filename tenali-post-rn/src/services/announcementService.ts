@@ -117,105 +117,36 @@ class AnnouncementServiceClass {
     }
   }
 
-  async createAnnouncement(params: {
-    title: string;
-    message: string;
-    isPublished?: boolean;
-    createdBy?: string;
-  }): Promise<Announcement> {
-    await this._hydrate();
+  async createAnnouncement(params: { title: string; message: string; isPublished?: boolean; createdBy?: string }): Promise<Announcement> {
     const client = SupabaseService.client;
-    const now = new Date().toISOString();
-    const localItem: Announcement = {
-      id: `ann_${Date.now()}`,
-      title: params.title.trim(),
-      message: params.message.trim(),
-      isPublished: params.isPublished ?? true,
-      publishedAt: now,
-      createdAt: now,
-      createdBy: params.createdBy ?? null,
-      isRead: false,
-    };
-
-    if (client && !AuthService.isLocalSession) {
-      try {
-        const { data, error } = await client
-          .from('announcements')
-          .insert({
-            title: localItem.title,
-            message: localItem.message,
-            is_published: localItem.isPublished,
-            published_at: now,
-            created_at: now,
-            ...(params.createdBy ? { created_by: params.createdBy } : {}),
-          })
-          .select()
-          .single();
-        if (!error && data) {
-          const created = announcementFromJson(data);
-          this._localAnnouncements.unshift(created);
-          await this._persist();
-          DataSync.emit('announcements');
-          return created;
-        }
-      } catch (e) {
-        console.warn('[AnnouncementService] createAnnouncement fallback:', e);
-      }
-    }
-
-    this._localAnnouncements.unshift(localItem);
-    await this._persist();
+    if (!client) throw new Error('Sign in before publishing.');
+    if (!params.title.trim() || !params.message.trim()) throw new Error('Enter a title and a message.');
+    const { data, error } = await client.from('announcements').insert({
+      title: params.title.trim(), message: params.message.trim(), is_published: params.isPublished ?? true,
+      created_by: AuthService.currentUser?.id,
+    }).select().single();
+    if (error) throw new Error('Could not publish announcement: ' + error.message);
     DataSync.emit('announcements');
-    return localItem;
+    return announcementFromJson(data);
   }
 
-  async updateAnnouncement(params: {
-    id: string;
-    title?: string;
-    message?: string;
-    isPublished?: boolean;
-  }): Promise<void> {
-    await this._hydrate();
-    const idx = this._localAnnouncements.findIndex((a) => a.id === params.id);
-    if (idx !== -1) {
-      this._localAnnouncements[idx] = {
-        ...this._localAnnouncements[idx],
-        ...(params.title !== undefined ? { title: params.title } : {}),
-        ...(params.message !== undefined ? { message: params.message } : {}),
-        ...(params.isPublished !== undefined ? { isPublished: params.isPublished } : {}),
-      };
-      await this._persist();
-    }
-
+  async updateAnnouncement(params: { id: string; title?: string; message?: string; isPublished?: boolean }): Promise<void> {
     const client = SupabaseService.client;
-    if (client && !AuthService.isLocalSession) {
-      try {
-        const updates: Record<string, any> = { updated_at: new Date().toISOString() };
-        if (params.title !== undefined) updates.title = params.title.trim();
-        if (params.message !== undefined) updates.message = params.message.trim();
-        if (params.isPublished !== undefined) updates.is_published = params.isPublished;
-        await client.from('announcements').update(updates).eq('id', params.id);
-      } catch (e) {
-        console.warn('[AnnouncementService] updateAnnouncement fallback:', e);
-      }
-    }
+    if (!client) throw new Error('Sign in before saving.');
+    const updates: Record<string, any> = { updated_at: new Date().toISOString() };
+    if (params.title !== undefined) updates.title = params.title.trim();
+    if (params.message !== undefined) updates.message = params.message.trim();
+    if (params.isPublished !== undefined) updates.is_published = params.isPublished;
+    const { error } = await client.from('announcements').update(updates).eq('id', params.id).select('id').single();
+    if (error) throw new Error('Announcement was not updated: ' + error.message);
     DataSync.emit('announcements');
   }
 
   async deleteAnnouncement(id: string): Promise<void> {
-    await this._hydrate();
-    this._localAnnouncements = this._localAnnouncements.filter((a) => a.id !== id);
-    this._localReadIds.delete(id);
-    await this._persist();
-
     const client = SupabaseService.client;
-    if (client && !AuthService.isLocalSession) {
-      try {
-        await client.from('announcements').delete().eq('id', id);
-      } catch (e) {
-        console.warn('[AnnouncementService] deleteAnnouncement fallback:', e);
-      }
-    }
+    if (!client) throw new Error('Sign in before deleting.');
+    const { error } = await client.from('announcements').delete().eq('id', id);
+    if (error) throw new Error('Announcement was not deleted: ' + error.message);
     DataSync.emit('announcements');
   }
 }

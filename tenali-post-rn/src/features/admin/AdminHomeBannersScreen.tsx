@@ -1,18 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   PanResponder,
   Platform,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
+import { Alert, TouchableOpacity, Switch } from '../../shared/AdminControls';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { AppColors, AppStyles } from '../../core/theme';
@@ -271,7 +269,7 @@ export const AdminHomeBannersScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.scroll}>
         <AdminSectionHeader
           title="Upload Carousel Poster"
-          subtitle="Recommended aspect ratio ~16:7 (uploads to home-banners bucket)"
+          subtitle="Appears below Mission 2027 on the student home screen. Use a wide poster (1600 × 700 px)."
         />
 
         <View style={[AppStyles.card, styles.formCard]}>

@@ -99,7 +99,7 @@ export const ProtectedPdfViewerScreen: React.FC = () => {
         <Text style={styles.bannerText}>
           {canDownload
             ? `Downloadable • ${user?.email || 'Candidate'}`
-            : `Preview Only • Screenshots Disabled • ${user?.email || 'Candidate'}`}
+            : `Preview Only • ${user?.email || 'Candidate'}`}
         </Text>
       </View>
 

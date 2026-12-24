@@ -27,7 +27,7 @@ import { LiveTestFolder } from '../../models/lms';
 export const LiveTestsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { user } = useAuth();
-  const { liveTests, isLoading, loadLiveTests, startLiveTest } = useLiveTest();
+  const { liveTests, isLoading, errorMessage, loadLiveTests, startLiveTest } = useLiveTest();
   const { liveTestFolders, liveTests: lmsLiveTests, loadOverview } = useLmsAdmin();
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [userSubsByTest, setUserSubsByTest] = useState<Record<string, LiveTestSubmission>>({});
@@ -143,6 +143,7 @@ export const LiveTestsScreen: React.FC = () => {
 
   return (
     <View style={AppStyles.screenContainer}>
+      {errorMessage && <Text accessibilityRole="alert" style={{ color: AppColors.errorRed, padding: 14 }}>{errorMessage}</Text>}
       {currentFolderId && (
         <View style={styles.breadcrumbBar}>
           <TouchableOpacity

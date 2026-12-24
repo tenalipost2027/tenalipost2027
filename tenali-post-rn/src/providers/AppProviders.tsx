@@ -8,7 +8,6 @@ import { AuthProvider } from './AuthContext';
 import { McqProvider } from './McqContext';
 import { LiveTestProvider } from './LiveTestContext';
 import { NotificationProvider } from './NotificationContext';
-import { AdminProvider } from './AdminContext';
 import { LmsAdminProvider } from './LmsAdminContext';
 
 const TABLE_TOPIC_MAP: Array<[string, DataSyncTopic]> = [
@@ -21,6 +20,9 @@ const TABLE_TOPIC_MAP: Array<[string, DataSyncTopic]> = [
   ['mcq_questions', 'mcq'],
   ['live_test_folders', 'liveTests'],
   ['live_tests', 'liveTests'],
+  ['lms_live_tests', 'liveTests'],
+  ['lms_live_test_submissions', 'liveTests'],
+  ['home_banners', 'all'],
   ['live_test_questions', 'liveTests'],
   ['note_folders', 'notes'],
   ['pdf_materials', 'notes'],
@@ -56,10 +58,24 @@ const LiveSyncBridge: React.FC = () => {
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
 
+    let refreshing = false;
+    const poll = setInterval(async () => {
+      if (refreshing || AppState.currentState === 'background' || (Platform.OS === 'web' && document.visibilityState === 'hidden')) return;
+      refreshing = true;
+      try { DataSync.emit('all'); } finally { refreshing = false; }
+    }, 30000);
+
     let channel: any = null;
-    const client = SupabaseService.client;
-    if (client) {
+    let attachedClient: any = null;
+    let retryTimer: ReturnType<typeof setInterval> | null = null;
+    let disposed = false;
+
+    const tryAttachRealtime = () => {
+      if (disposed || channel) return;
+      const client = SupabaseService.client;
+      if (!client) return;
       try {
+        attachedClient = client;
         channel = client.channel('tenali-live-sync');
         for (const [table, topic] of TABLE_TOPIC_MAP) {
           channel = channel.on(
@@ -71,19 +87,44 @@ const LiveSyncBridge: React.FC = () => {
           );
         }
         channel.subscribe();
+        if (retryTimer) {
+          clearInterval(retryTimer);
+          retryTimer = null;
+        }
       } catch {
         channel = null;
       }
+    };
+
+    tryAttachRealtime();
+    if (!channel) {
+      let attempts = 0;
+      retryTimer = setInterval(() => {
+        attempts += 1;
+        tryAttachRealtime();
+        if (channel || attempts >= 20) {
+          if (retryTimer) {
+            clearInterval(retryTimer);
+            retryTimer = null;
+          }
+        }
+      }, 500);
     }
 
     return () => {
+      disposed = true;
+      clearInterval(poll);
+      if (retryTimer) {
+        clearInterval(retryTimer);
+        retryTimer = null;
+      }
       appStateSub.remove();
       if (Platform.OS === 'web' && typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);
       }
-      if (channel && client) {
+      if (channel && attachedClient) {
         try {
-          client.removeChannel(channel);
+          attachedClient.removeChannel(channel);
         } catch {
           // ignore
         }
@@ -100,12 +141,10 @@ export const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children
       <McqProvider>
         <LiveTestProvider>
           <NotificationProvider>
-            <AdminProvider>
               <LmsAdminProvider>
                 <LiveSyncBridge />
                 {children}
               </LmsAdminProvider>
-            </AdminProvider>
           </NotificationProvider>
         </LiveTestProvider>
       </McqProvider>

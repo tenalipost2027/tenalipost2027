@@ -1,15 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   Modal,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
+import { Alert, TouchableOpacity } from '../../shared/AdminControls';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
@@ -164,7 +163,7 @@ export const AdminMcqScreen: React.FC = () => {
   };
 
   const handleSaveFolder = async () => {
-    if (!folderName.trim()) return;
+    if (!folderName.trim()) { Alert.alert('Name needed', 'Enter a folder name.'); return; }
     if (editingFolder) {
       await updateTopic({ ...editingFolder, name: folderName.trim() });
     } else {
@@ -176,7 +175,7 @@ export const AdminMcqScreen: React.FC = () => {
   };
 
   const handleSaveChapter = async () => {
-    if (!chapterTitle.trim() || !currentFolderId) return;
+    if (!chapterTitle.trim() || !currentFolderId) { Alert.alert('Title needed', 'Open a subject folder and enter a chapter title.'); return; }
     if (editingChapter) {
       await updateChapter({ ...editingChapter, title: chapterTitle.trim() });
       if (selectedChapter?.id === editingChapter.id) {
@@ -198,7 +197,7 @@ export const AdminMcqScreen: React.FC = () => {
   const handleAddLanguage = async () => {
     const code = langCodeInput.trim().toLowerCase();
     const name = langNameInput.trim();
-    if (!code || !name) return;
+    if (!code || !name) { Alert.alert('Details needed', 'Enter the language code and name.'); return; }
     await createMedium(code, name);
     setLangCodeInput('');
     setLangNameInput('');

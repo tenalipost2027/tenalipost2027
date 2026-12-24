@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
+import * as Crypto from 'expo-crypto';
 import * as Google from 'expo-auth-session/providers/google';
 import { AppColors, AppStyles } from '../../core/theme';
 import { AppConstants } from '../../core/constants';
@@ -25,7 +26,7 @@ import { AuthService } from '../../services/authService';
 
 WebBrowser.maybeCompleteAuthSession();
 
-export const LoginScreen: React.FC = () => {
+export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal = false }) => {
   const navigation = useNavigation<any>();
   const {
     signInWithPassword,
@@ -43,6 +44,32 @@ export const LoginScreen: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleDisabled, setGoogleDisabled] = useState(false);
+
+  useEffect(() => {
+    const { supabaseUrl, supabaseAnonKey } = AppConstants;
+    if (!supabaseUrl || !supabaseAnonKey) return;
+    const controller = new AbortController();
+    const checkProvider = async () => {
+      try {
+        const response = await fetch(`${supabaseUrl}/auth/v1/settings`, {
+          headers: { apikey: supabaseAnonKey },
+          signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const settings = await response.json();
+        if (!controller.signal.aborted) setGoogleDisabled(settings.external?.google === false);
+      } catch {
+        // A failed settings request alone should not block sign-in.
+      }
+    };
+    void checkProvider();
+    if (Platform.OS === 'web') window.addEventListener('focus', checkProvider);
+    return () => {
+      controller.abort();
+      if (Platform.OS === 'web') window.removeEventListener('focus', checkProvider);
+    };
+  }, []);
 
   const hasGoogleConfig =
     Platform.OS === 'android'
@@ -51,42 +78,57 @@ export const LoginScreen: React.FC = () => {
       ? Boolean(AppConstants.googleIosClientId)
       : Boolean(AppConstants.googleWebClientId);
 
-  const [googleRequest, googleResponse, promptGoogleAsync] = Google.useAuthRequest({
+  // Prepare before the tap so the browser can open the popup synchronously.
+  const [nonce, setNonce] = useState<{ raw: string; hash: string } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !hasGoogleConfig) return;
+    let active = true;
+    const prepare = async () => {
+      const raw = Crypto.randomUUID();
+      const hash = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, raw);
+      if (active) setNonce({ raw, hash });
+    };
+    prepare().catch(() => {
+      if (active) setLocalError('Google sign-in requires a secure browser connection.');
+    });
+    return () => { active = false; };
+  }, [attempt, hasGoogleConfig]);
+
+  const renewNonce = () => {
+    if (Platform.OS !== 'web') return;
+    setNonce(null);
+    setAttempt(previous => previous + 1);
+  };
+
+  const [googleRequest, googleResponse, promptGoogleAsync] = Google.useIdTokenAuthRequest({
+    redirectUri: adminPortal && Platform.OS === 'web' ? window.location.origin : undefined,
     webClientId: AppConstants.googleWebClientId || 'unconfigured-web-client-id',
     androidClientId: AppConstants.googleAndroidClientId || 'unconfigured-android-client-id',
     iosClientId: AppConstants.googleIosClientId || 'unconfigured-ios-client-id',
     scopes: ['openid', 'profile', 'email'],
+    extraParams: nonce ? { nonce: nonce.hash } : undefined,
   });
 
   useEffect(() => {
     const finishGoogle = async () => {
       if (googleResponse?.type !== 'success') return;
-      const accessToken = googleResponse.authentication?.accessToken;
-      if (!accessToken) {
-        setLocalError('Google sign-in did not return an access token.');
+      const idToken = googleResponse.params?.id_token || googleResponse.authentication?.idToken;
+      if (!idToken) {
+        renewNonce();
+        setLocalError('Google sign-in did not return an identity token.');
         return;
       }
       setGoogleBusy(true);
       setLocalError(null);
       clearError();
       try {
-        const res = await fetch('https://www.googleapis.com/userinfo/v2/me', {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        });
-        if (!res.ok) {
-          throw new Error('Failed to fetch Google user profile.');
-        }
-        const profile = await res.json();
-        const ok = await completeGoogleSignIn({
-          id: String(profile.id || ''),
-          email: String(profile.email || ''),
-          name: profile.name,
-          picture: profile.picture,
-        });
+        const ok = await completeGoogleSignIn({ idToken, nonce: nonce?.raw });
         if (ok) navigateAfterAuth();
       } catch (e: any) {
         setLocalError(e?.message ?? String(e));
       } finally {
+        renewNonce();
         setGoogleBusy(false);
       }
     };
@@ -94,6 +136,7 @@ export const LoginScreen: React.FC = () => {
   }, [googleResponse]);
 
   const navigateAfterAuth = () => {
+    if (adminPortal) return;
     const current = AuthService.currentUser;
     if (current && !isProfileComplete(current)) {
       navigation.reset({ index: 0, routes: [{ name: 'ProfileCompletion' }] });
@@ -137,7 +180,8 @@ export const LoginScreen: React.FC = () => {
     if (ok) navigateAfterAuth();
   };
 
-  const displayedError = localError || errorMessage;
+  const googleUnavailable = adminPortal ? 'Use your administrator email and password.' : 'Google sign-in is unavailable. Use your email and password or register with email.';
+  const displayedError = localError || (/provider .*is not enabled/i.test(errorMessage ?? '') ? googleUnavailable : errorMessage);
 
   return (
     <SafeAreaView style={AppStyles.screenContainer}>
@@ -152,12 +196,12 @@ export const LoginScreen: React.FC = () => {
           <View style={styles.heroCard}>
             <LogoHeader size={72} showText darkText />
             <Text style={styles.heroSubtitle}>
-              Free Postal LDCE Preparation App
+              {adminPortal ? 'Administrator sign-in' : 'Free Postal LDCE Preparation App'}
             </Text>
           </View>
 
           <View style={[AppStyles.card, styles.formCard]}>
-            <View style={styles.tabRow}>
+            {!adminPortal && <View style={styles.tabRow}>
               <TouchableOpacity
                 style={[styles.tabBtn, !isSignUp && styles.tabBtnActive]}
                 onPress={() => {
@@ -182,7 +226,7 @@ export const LoginScreen: React.FC = () => {
                   Register
                 </Text>
               </TouchableOpacity>
-            </View>
+            </View>}
 
             {displayedError && (
               <View style={styles.errorBox}>
@@ -250,11 +294,14 @@ export const LoginScreen: React.FC = () => {
                 <ActivityIndicator color={AppColors.surfaceWhite} />
               ) : (
                 <Text style={AppStyles.primaryButtonText}>
-                  {isSignUp ? 'Create Candidate Account' : 'Sign In to Portal'}
+                  {isSignUp ? 'Create Candidate Account' : adminPortal ? 'Sign in to administration' : 'Sign In to Portal'}
                 </Text>
               )}
             </TouchableOpacity>
 
+            {googleDisabled || !hasGoogleConfig ? (
+              <Text style={styles.heroSubtitle}>{googleUnavailable}</Text>
+            ) : <>
             <View style={styles.orRow}>
               <View style={styles.orLine} />
               <Text style={styles.orText}>OR</Text>
@@ -267,19 +314,23 @@ export const LoginScreen: React.FC = () => {
               onPress={async () => {
                 setLocalError(null);
                 clearError();
-                if (!hasGoogleConfig) {
-                  setLocalError(
-                    Platform.OS === 'android'
-                      ? 'Add EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID to enable Google Sign-In on Android. Use email/password for now.'
-                      : 'Add EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in tenali-post-rn/.env.local and restart Expo to enable Google Sign-In.'
-                  );
-                  return;
-                }
-                if (!googleRequest) {
+                if (!googleRequest || (Platform.OS === 'web' && (!nonce || googleRequest.extraParams.nonce !== nonce.hash))) {
                   setLocalError('Google Sign-In is still initializing. Please try again.');
                   return;
                 }
-                await promptGoogleAsync();
+                try {
+                  setGoogleBusy(true);
+                  const result = await promptGoogleAsync();
+                  if (result.type !== 'success') {
+                    renewNonce();
+                    setGoogleBusy(false);
+                  }
+                  if (result.type === 'error') setLocalError('Google sign-in failed. Please try again.');
+                } catch {
+                  renewNonce();
+                  setGoogleBusy(false);
+                  setLocalError('Could not open Google sign-in. Please try again.');
+                }
               }}
             >
               {googleBusy ? (
@@ -293,6 +344,7 @@ export const LoginScreen: React.FC = () => {
               )}
               <Text style={styles.googleBtnText}>Continue with Google</Text>
             </TouchableOpacity>
+            </>}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -364,6 +416,7 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   tabBtn: {
+    minHeight: 44,
     flex: 1,
     paddingVertical: 10,
     borderRadius: 8,

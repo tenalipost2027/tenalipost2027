@@ -1200,6 +1200,18 @@ CREATE POLICY "Users can update own streak"
 
 
 -- ==============================================================================
+-- Seed core exam categories required by video_folders.exam_id & videos.exam_id FKs
+-- ==============================================================================
+INSERT INTO public.exams (id, title, description, is_active, sort_order)
+VALUES
+  ('mts', 'MTS Examination', 'Multi-Tasking Staff (Departmental)', true, 1),
+  ('postman', 'Postman & Mail Guard', 'Postman / Mail Guard Cadre Examination', true, 2),
+  ('pasa', 'PA / SA Examination', 'Postal Assistant & Sorting Assistant', true, 3),
+  ('lgo', 'LGO Examination', 'Lower Grade Official Promotion', true, 4),
+  ('inspector', 'Inspector Posts (IP)', 'Departmental Examination for IP Cadre', true, 5)
+ON CONFLICT (id) DO NOTHING;
+
+-- ==============================================================================
 -- Grant schema & table access so PostgREST evaluates RLS policies
 -- ==============================================================================
 GRANT USAGE ON SCHEMA public TO anon, authenticated;

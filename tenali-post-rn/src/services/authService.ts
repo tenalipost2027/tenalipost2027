@@ -42,24 +42,7 @@ class AuthServiceClass {
       return this._currentUser;
     }
 
-    try {
-      const savedGoogle = await AsyncStorage.getItem(GOOGLE_SESSION_KEY);
-      if (savedGoogle) {
-        const parsed = JSON.parse(savedGoogle) as UserProfile;
-        if (parsed?.id && parsed?.email) {
-          this._isGoogleSession = true;
-          this._isLocalSession = false;
-          this._isAdmin = this.isAuthorizedAdminEmail(parsed.email);
-          this._currentUser = {
-            ...parsed,
-            role: this._isAdmin ? 'admin' : 'student',
-          };
-          return this._currentUser;
-        }
-      }
-    } catch {
-      // ignore local read error
-    }
+    await AsyncStorage.removeItem(GOOGLE_SESSION_KEY);
 
     const client = SupabaseService.client;
     if (!client) return this._currentUser;
@@ -73,8 +56,8 @@ class AuthServiceClass {
           user.email,
           user.user_metadata?.full_name
         );
-        this._currentUser = profile;
         this._isAdmin = await this.verifyAdminStatus(user.id, user.email);
+        this._currentUser = { ...profile, role: this._isAdmin ? 'admin' : 'student' };
         return this._currentUser;
       }
     } catch (e) {
@@ -119,18 +102,7 @@ class AuthServiceClass {
     const trimmedEmail = email.trim();
     const trimmedName = fullName.trim();
 
-    if (!client) {
-      const adminCheck = this.isAuthorizedAdminEmail(trimmedEmail);
-      this._isAdmin = adminCheck;
-      this._currentUser = {
-        id: `user-${Date.now()}`,
-        email: trimmedEmail,
-        fullName: trimmedName,
-        role: adminCheck ? 'admin' : 'student',
-        createdAt: new Date().toISOString(),
-      };
-      return this._currentUser;
-    }
+    if (!client) throw new Error('Connect to the internet before registering.');
 
     const { data, error } = await client.auth.signUp({
       email: trimmedEmail,
@@ -139,6 +111,7 @@ class AuthServiceClass {
     });
     if (error) throw error;
     if (!data.user) throw new Error('Registration failed: User could not be created.');
+    if (!data.session) throw new Error('Account created. Check your email to confirm your account, then sign in.');
 
     this._isAdmin = await this.verifyAdminStatus(data.user.id, data.user.email);
     const initialProfile: UserProfile = {
@@ -177,19 +150,14 @@ class AuthServiceClass {
       );
     }
 
-    try {
-      const { data } = await client
-        .from('profiles')
-        .select()
-        .eq('id', userId)
-        .maybeSingle();
-
-      if (data) {
-        return userProfileFromJson(data);
-      }
-    } catch (e) {
-      console.warn('[AuthService] Error fetching profile:', e);
+    const { data, error } = await client.from('profiles').select().eq('id', userId).maybeSingle();
+    if (error) throw new Error('Could not load your profile. Please try again.');
+    if (data?.status === 'suspended') {
+      this._currentUser = null; this._isAdmin = false;
+      await client.auth.signOut();
+      throw new Error('Your account is suspended. Please contact TENALI POST.');
     }
+    if (data) return { ...userProfileFromJson(data), role: this._isAdmin ? 'admin' : 'student' };
 
     return {
       id: userId,
@@ -239,35 +207,8 @@ class AuthServiceClass {
     const client = SupabaseService.client;
     if (!client || this._isLocalSession) return false;
 
-    try {
-      const { data: authData, error: authErr } = await client.auth.getUser();
-      if (authErr || !authData.user || authData.user.id !== userId) {
-        return false;
-      }
-
-      const verifiedEmail = authData.user.email ?? email;
-      const { data: userRow } = await client
-        .from('users')
-        .select('role')
-        .eq('id', userId)
-        .maybeSingle();
-      if (userRow && String(userRow.role ?? '').toLowerCase() === 'admin') {
-        return true;
-      }
-
-      if (!this.isAuthorizedAdminEmail(verifiedEmail)) return false;
-
-      const { data: adminRow } = await client
-        .from('admin_users')
-        .select('user_id, role')
-        .eq('user_id', userId)
-        .maybeSingle();
-      if (adminRow) return true;
-
-      return this.isAuthorizedAdminEmail(verifiedEmail);
-    } catch {
-      return false;
-    }
+    const { data, error } = await client.rpc('is_admin');
+    return !error && data === true;
   }
 
   async resetPasswordForEmail(email: string): Promise<void> {
@@ -294,36 +235,17 @@ class AuthServiceClass {
     return data?.url ?? null;
   }
 
-  async signInWithGoogleProfile(googleUser: {
-    id: string;
-    email: string;
-    name?: string;
-    picture?: string;
-  }): Promise<UserProfile> {
-    const email = (googleUser.email || '').trim().toLowerCase();
-    if (!email) {
-      throw new Error('Google account did not return an email address.');
-    }
-    const adminCheck = this.isAuthorizedAdminEmail(email);
-    const profile: UserProfile = {
-      id: `google_${googleUser.id}`,
-      email,
-      fullName: googleUser.name || email.split('@')[0],
-      phoneNumber: null,
-      location: null,
-      role: adminCheck ? 'admin' : 'student',
-      createdAt: new Date().toISOString(),
-    };
-    this._isGoogleSession = true;
+  async signInWithGoogleProfile(googleUser: { idToken: string; nonce?: string }): Promise<UserProfile> {
+    const client = SupabaseService.client;
+    if (!client || !googleUser.idToken) throw new Error('Google identity token and Supabase are required.');
+    const { data, error } = await client.auth.signInWithIdToken({ provider: 'google', token: googleUser.idToken, nonce: googleUser.nonce });
+    if (error) throw error;
+    if (!data.user || !data.session) throw new Error('Google authentication did not establish a session.');
+    this._isGoogleSession = false;
     this._isLocalSession = false;
-    this._isAdmin = adminCheck;
-    this._currentUser = profile;
-    try {
-      await AsyncStorage.setItem(GOOGLE_SESSION_KEY, JSON.stringify(profile));
-    } catch {
-      // ignore storage warning
-    }
-    return profile;
+    this._isAdmin = await this.verifyAdminStatus(data.user.id, data.user.email);
+    this._currentUser = await this.fetchProfile(data.user.id, data.user.email, data.user.user_metadata?.full_name);
+    return this._currentUser;
   }
 
   async signOut(): Promise<void> {

@@ -18,21 +18,23 @@ import { useLmsAdmin } from '../../providers/LmsAdminContext';
 
 export const NotesScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const { noteFolders, notes: lmsNotes, loadOverview } = useLmsAdmin();
+  const { noteFolders, notes: lmsNotes, errorMessage, loadOverview } = useLmsAdmin();
   const [selectedExamId] = useState('mts');
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [notes, setNotes] = useState<StudyNote[]>([]);
+  const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const [list] = await Promise.all([
         DataService.getNotes(selectedExamId),
         loadOverview(),
       ]);
       setNotes(list);
-    } finally {
+    } catch { setLoadError('Unable to load study materials. Please check your connection.'); } finally {
       setLoading(false);
     }
   }, [selectedExamId]);
@@ -104,6 +106,7 @@ export const NotesScreen: React.FC = () => {
 
   return (
     <View style={AppStyles.screenContainer}>
+      {(errorMessage || loadError) && <Text accessibilityRole="alert" style={{ color: AppColors.errorRed, padding: 14 }}>{loadError || errorMessage}</Text>}
       {currentFolderId && (
         <View style={styles.breadcrumbBar}>
           <TouchableOpacity

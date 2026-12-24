@@ -16,7 +16,7 @@ import { Exam } from '../../models';
 
 export const ExamListScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const { exams, isLoading, loadExams, selectExam } = useMcq();
+  const { exams, isLoading, errorMessage, loadExams, selectExam } = useMcq();
 
   useEffect(() => {
     loadExams();
@@ -48,6 +48,7 @@ export const ExamListScreen: React.FC = () => {
 
   return (
     <View style={AppStyles.screenContainer}>
+      {errorMessage && <Text accessibilityRole="alert" style={{ color: AppColors.errorRed, padding: 14 }}>{errorMessage}</Text>}
       <FlatList
         data={exams}
         keyExtractor={(item) => item.id}

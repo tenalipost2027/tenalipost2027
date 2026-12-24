@@ -277,143 +277,72 @@ class DataServiceClass {
     phoneNumber: string;
     answers: Record<string, string>;
   }): Promise<LiveTestSubmission> {
-    const lmsQs = await LmsAdminService.getLiveTestQuestions(params.testId);
-    const sourceQs =
-      lmsQs.length > 0
-        ? lmsQs.map((q) => ({ id: q.id, correctOption: q.correctOption }))
-        : (await AdminService.getQuestions({ isPublished: true })).map((q) => ({
-            id: q.id,
-            correctOption: q.correctOption,
-          }));
-
-    let correct = 0;
-    let wrong = 0;
-    let skipped = 0;
-
-    for (const q of sourceQs) {
-      const chosen = params.answers[q.id]?.toUpperCase();
-      if (chosen) {
-        if (chosen === q.correctOption?.toUpperCase()) correct++;
-        else wrong++;
-      } else {
-        skipped++;
-      }
-    }
-
-    const marks = correct * 1.0;
-    const totalMarks = sourceQs.length * 1.0;
-    const percentage = totalMarks > 0 ? (marks / totalMarks) * 100 : 0.0;
-
-    const currentUser = AuthService.currentUser;
-    const submission: LiveTestSubmission = {
-      id: `sub-${Date.now()}`,
-      testId: params.testId,
-      studentName: params.studentName,
-      phoneNumber: params.phoneNumber,
-      marksObtained: marks,
-      totalMarks,
-      correctCount: correct,
-      wrongCount: wrong,
-      skippedCount: skipped,
-      percentage,
-      rank: 1,
-      answers: params.answers,
-      submittedAt: new Date().toISOString(),
+    const client = SupabaseService.client;
+    if (!client) throw new Error('Sign in before submitting your test.');
+    const { data, error } = await client.rpc('submit_lms_test', { p_test_id: params.testId, p_answers: params.answers });
+    if (error) throw new Error(error.message);
+    const row = data?.[0];
+    if (!row) throw new Error('The server did not confirm your submission. Try again.');
+    DataSync.emit('liveTests');
+    return {
+      id: row.id, testId: row.test_id, studentName: row.student_name, phoneNumber: row.phone_number,
+      marksObtained: row.marks_obtained, totalMarks: row.total_questions, correctCount: row.correct_count,
+      wrongCount: row.wrong_count, skippedCount: row.total_questions - row.attempted_count, percentage: row.percentage,
+      rank: 0, answers: row.answers, submittedAt: row.submitted_at,
     };
-
-    await LmsAdminService.recordLiveTestSubmission({
-      id: submission.id,
-      testId: submission.testId,
-      userId: currentUser?.id ?? null,
-      studentName: submission.studentName,
-      phoneNumber: submission.phoneNumber,
-      location: currentUser?.location || currentUser?.postalCircle || 'India',
-      email: currentUser?.email || '',
-      totalQuestions: sourceQs.length,
-      attemptedCount: correct + wrong,
-      correctCount: correct,
-      wrongCount: wrong,
-      marksObtained: marks,
-      percentage,
-      answers: params.answers,
-      submittedAt: submission.submittedAt,
-      rank: 1,
-    });
-
-    if (this._useRemoteSupabase && SupabaseService.client) {
-      try {
-        await SupabaseService.client.from('live_test_submissions').insert({
-          id: submission.id,
-          test_id: submission.testId,
-          student_name: submission.studentName,
-          phone_number: submission.phoneNumber,
-          marks_obtained: submission.marksObtained,
-          total_marks: submission.totalMarks,
-          correct_count: submission.correctCount,
-          wrong_count: submission.wrongCount,
-          skipped_count: submission.skippedCount,
-          percentage: submission.percentage,
-          rank: submission.rank,
-          answers: submission.answers,
-          submitted_at: submission.submittedAt,
-        });
-      } catch (e) {
-        console.warn('[DataService] Remote submission notice:', e);
-      }
-    }
-
-    return submission;
   }
 
   async getVideoFolders(examId?: string): Promise<VideoFolder[]> {
-    await AdminService.reloadFromStorage();
-    let remoteFolders: VideoFolder[] = [];
     const filterExam = examId && examId !== 'all' ? examId : undefined;
     if (this._useRemoteSupabase && SupabaseService.client) {
       try {
         let query = SupabaseService.client
           .from('video_folders')
-          .select()
+          .select('*')
           .order('display_order', { ascending: true });
         if (filterExam) query = query.eq('exam_id', filterExam);
         const { data, error } = await query;
         if (!error && Array.isArray(data)) {
-          remoteFolders = data.map(videoFolderFromJson);
+          return data
+            .map(videoFolderFromJson)
+            .sort((a, b) => a.displayOrder - b.displayOrder);
+        }
+        if (error) {
+          throw error;
         }
       } catch (e) {
-        console.warn('[DataService] Video folders query notice:', e);
+        throw e;
       }
     }
-    const localFolders = await AdminService.getVideoFolders(filterExam);
-    return mergeById(localFolders, remoteFolders).sort(
-      (a, b) => a.displayOrder - b.displayOrder
-    );
+    await AdminService.reloadFromStorage();
+    return AdminService.getVideoFolders(filterExam);
   }
 
   async getVideos(examId?: string): Promise<VideoLesson[]> {
-    await AdminService.reloadFromStorage();
-    let remoteVideos: VideoLesson[] = [];
     const filterExam = examId && examId !== 'all' ? examId : undefined;
     if (this._useRemoteSupabase && SupabaseService.client) {
       try {
         let query = SupabaseService.client
           .from('videos')
-          .select()
+          .select('*')
           .eq('is_published', true)
           .order('display_order', { ascending: true });
         if (filterExam) query = query.eq('exam_id', filterExam);
         const { data, error } = await query;
         if (!error && Array.isArray(data)) {
-          remoteVideos = data.map(videoLessonFromJson);
+          return data
+            .map(videoLessonFromJson)
+            .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+        }
+        if (error) {
+          throw error;
         }
       } catch (e) {
-        console.warn('[DataService] Videos query notice:', e);
+        throw e;
       }
     }
-    const localVideos = await AdminService.getVideos(filterExam);
-    return mergeById(localVideos, remoteVideos).sort(
-      (a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0)
-    );
+    await AdminService.reloadFromStorage();
+    return AdminService.getVideos(filterExam);
   }
 
   async getNotes(examId: string): Promise<StudyNote[]> {

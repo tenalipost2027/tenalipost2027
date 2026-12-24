@@ -313,6 +313,7 @@ export const HomeScreen: React.FC<Props> = ({ onSelectTab }) => {
   return (
     <ScrollView
       style={AppStyles.screenContainer}
+      showsVerticalScrollIndicator={false}
       contentContainerStyle={styles.scroll}
     >
       {/* Live Notification Ticker */}
@@ -361,43 +362,55 @@ export const HomeScreen: React.FC<Props> = ({ onSelectTab }) => {
             />
           </View>
 
-          {/* Slide 2: Welcome */}
-          <View style={[styles.welcomeSlide, bannerWidth > 0 && { width: bannerWidth }]}>
-            <View style={styles.welcomeSlideRow}>
-              <View style={styles.welcomeContentCol}>
-                <View style={styles.welcomeChipsRow}>
-                  <View style={styles.sessionChip}>
-                    <Text style={styles.sessionText}>MISSION 2027</Text>
-                  </View>
-                  <View style={styles.streakMiniPill}>
-                    <Ionicons name="flame" size={12} color={AppColors.primaryNavy} />
-                    <Text style={styles.streakMiniText}>
-                      {streakStats.currentStreak}d Streak
-                    </Text>
-                  </View>
-                </View>
-                <Text style={styles.welcomeHello} numberOfLines={2}>
-                  Welcome back, Champion!
-                </Text>
-                <Text style={styles.welcomeSub} numberOfLines={2}>
-                  Your Promotion Journey Starts Here.
-                </Text>
+          {/* Slide 2: personalized promotion banner */}
+          <LinearGradient
+            colors={['#610C18', AppColors.primaryNavy, '#B92026']}
+            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={[styles.welcomeSlide, { width: bannerWidth }]}
+          >
+            <View pointerEvents="none" style={styles.halo} />
+            <View pointerEvents="none" style={[styles.halo, styles.innerHalo]} />
+            <View style={styles.welcomeCopy}>
+              <View style={styles.missionRow}>
+                <Ionicons name="school" color="#FFDA8A" size={16} />
+                <Text style={styles.missionLabel}>MISSION 2027</Text>
               </View>
-              <View style={styles.welcomeLogoCol}>
-                <TouchableOpacity
-                  style={styles.welcomeLogoWrap}
-                  onPress={() => navigation.navigate('Profile')}
-                  activeOpacity={0.85}
-                >
-                  <Image
-                    source={require('../../../assets/images/tenali_post_logo.png')}
-                    style={styles.welcomeLogo}
-                    resizeMode="cover"
-                  />
-                </TouchableOpacity>
-              </View>
+              <Text style={styles.welcomeHello}>Welcome back,</Text>
+              <Text style={styles.welcomeName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                {user?.fullName?.trim().split(/\s+/)[0] || 'Aspirant'}!
+              </Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={styles.studyAction}
+                onPress={() => onSelectTab(settings.mcqEnabled ? 'McqTab' : 'NotesTab')}
+              >
+                <Text style={styles.studyLabel}>
+                  {settings.mcqEnabled ? (practisedToday ? 'Practice again' : 'Practice MCQs') : 'Study materials'}
+                </Text>
+                <Ionicons name="arrow-forward" size={16} color="#FFE5A9" />
+              </TouchableOpacity>
             </View>
-          </View>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={`Daily streak: ${streakStats.currentStreak} days. Open profile`}
+              style={styles.award}
+              onPress={() => navigation.navigate('Profile')}
+            >
+              <View style={[styles.ribbon, { left: 26, transform: [{ rotate: '18deg' }] }]} />
+              <View style={[styles.ribbon, { right: 26, transform: [{ rotate: '-18deg' }] }]} />
+              <LinearGradient colors={['#FFE7A3', '#D8972F', '#FFE8AB']} style={styles.medal}>
+                <View style={styles.medalFace}>
+                  <View style={styles.medalStars}>
+                    <Ionicons name="star" size={9} color="#BC7D20" />
+                    <Ionicons name="flame" size={19} color={AppColors.secondaryMaroon} />
+                    <Ionicons name="star" size={9} color="#BC7D20" />
+                  </View>
+                  <Text style={styles.streakNumber} numberOfLines={1} adjustsFontSizeToFit>{streakStats.currentStreak}</Text>
+                  <Text style={styles.streakCaption}>DAY STREAK</Text>
+                </View>
+              </LinearGradient>
+            </TouchableOpacity>
+          </LinearGradient>
         </ScrollView>
       </View>
 
@@ -593,7 +606,7 @@ const QuickModuleCard: React.FC<{
 );
 
 const styles = StyleSheet.create({
-  scroll: { padding: 16, gap: 16, paddingBottom: 32 },
+  scroll: { padding: 16, gap: 16, paddingBottom: 48, minWidth: 0 },
   maintenance: { alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 },
   maintTitle: { fontSize: 20, fontWeight: '600', color: AppColors.primaryNavy },
   maintSub: { fontSize: 14, color: AppColors.textSecondary, textAlign: 'center' },
@@ -623,123 +636,44 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 142,
   },
+  welcomeBannerImage: { width: '100%', height: '100%' },
   welcomeSlide: {
-    height: 142,
-    paddingHorizontal: 16,
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    height: 142, flexDirection: 'row', alignItems: 'center', overflow: 'hidden',
+    paddingLeft: 18, paddingRight: 14, gap: 6,
   },
-  welcomeBannerImage: {
-    width: '100%',
-    height: '100%',
+  halo: {
+    position: 'absolute', right: -71, top: -65, width: 272, height: 272,
+    borderRadius: 136, borderWidth: 1, borderColor: 'rgba(255,216,135,0.28)',
+    backgroundColor: 'rgba(84,0,11,0.18)',
   },
-  welcomeTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
+  innerHalo: { right: -36, top: -30, width: 202, height: 202, borderRadius: 101 },
+  welcomeCopy: { flex: 1, minWidth: 0, paddingTop: 9 },
+  missionRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 5 },
+  missionLabel: { fontSize: 11, letterSpacing: 1.5, color: '#FFDA8A', fontWeight: '700' },
+  welcomeHello: { fontSize: 19, lineHeight: 24, color: AppColors.surfaceWhite, fontWeight: '600' },
+  welcomeName: { fontSize: 25, lineHeight: 30, color: '#FFF2CE', fontWeight: '800' },
+  studyAction: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+  studyLabel: { fontSize: 13, fontWeight: '600', color: '#FFE5A9' },
+  award: { width: 102, height: 114, alignItems: 'center', paddingTop: 3 },
+  ribbon: {
+    position: 'absolute', bottom: 4, width: 25, height: 42,
+    backgroundColor: '#E23932', borderColor: '#FFC357', borderLeftWidth: 3, borderRightWidth: 3,
   },
-  welcomeSlideRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  medal: {
+    width: 92, height: 92, padding: 5, borderRadius: 46,
+    borderColor: '#FFE7AD', borderWidth: 1, elevation: 4,
   },
-  welcomeContentCol: {
-    width: '75%',
-    alignItems: 'flex-start',
-    paddingRight: 8,
+  medalFace: {
+    flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 42,
+    backgroundColor: '#FFF5DA', borderWidth: 1, borderColor: '#AD6C18', paddingBottom: 4,
   },
-  welcomeLogoCol: {
-    width: '25%',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  welcomeChipsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
-  },
-  sessionChip: {
-    backgroundColor: AppColors.goldChipBg,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  sessionText: { fontSize: 10, fontWeight: '600', color: AppColors.primaryNavy },
-  streakMiniPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: 'rgba(255,255,255,0.65)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  streakMiniText: { fontSize: 10, fontWeight: '700', color: AppColors.primaryNavy },
-  welcomeLogoWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: '#D4AF37',
-    shadowColor: '#8B1515',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 4,
-    backgroundColor: AppColors.surfaceWhite,
-  },
-  welcomeLogo: {
-    width: '100%',
-    height: '100%',
-  },
-  welcomeHello: { fontSize: 18, lineHeight: 23, fontWeight: '700', color: AppColors.primaryNavy },
-  welcomeSub: { fontSize: 12.5, lineHeight: 17, color: AppColors.textSecondary, marginTop: 2 },
-  statsRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 2,
-  },
-  statBox: {
-    flex: 1,
-    backgroundColor: AppColors.surfaceCream,
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    alignItems: 'center',
-  },
-  statVal: { fontSize: 18, fontWeight: '700', color: AppColors.primaryNavy },
-  statLbl: { fontSize: 11, fontWeight: '500', color: AppColors.textSecondary, marginTop: 1 },
-  practiceCta: {
-    backgroundColor: AppColors.primaryNavy,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  practiceCtaText: { fontSize: 11, fontWeight: '600', color: AppColors.surfaceWhite },
-  dotsRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 10,
-    marginBottom: 0,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(158, 27, 32, 0.25)',
-  },
-  dotActive: {
-    width: 16,
-    backgroundColor: AppColors.primaryNavy,
-  },
+  medalStars: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  streakNumber: { fontSize: 28, lineHeight: 31, fontWeight: '800', color: AppColors.primaryDark },
+  streakCaption: { fontSize: 9, letterSpacing: 0.5, fontWeight: '800', color: AppColors.primaryNavy },
   liveBanner: {
     borderRadius: 18,
     padding: 16,
-    height: 120,
+    minHeight: 120,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -839,7 +773,8 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     fontWeight: '600',
     color: AppColors.surfaceWhite,
-    flexShrink: 1,
+    flexShrink: 0,
+    paddingBottom: 3,
   },
   moduleFooter: {
     flexDirection: 'row',

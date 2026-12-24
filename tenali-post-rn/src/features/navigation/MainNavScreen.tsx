@@ -77,9 +77,9 @@ export const MainNavScreen: React.FC = () => {
   const renderBody = () => {
     switch (activeTab) {
       case 'McqTab':
-        return <ExamListScreen />;
+        return settings.mcqEnabled ? <ExamListScreen /> : <View style={{ flex: 1, padding: 24 }}><Text>MCQ practice is temporarily unavailable. Please check again later.</Text></View>;
       case 'LiveTestsTab':
-        return <LiveTestsScreen />;
+        return settings.liveTestEnabled ? <LiveTestsScreen /> : <View style={{ flex: 1, padding: 24 }}><Text>Live tests are temporarily unavailable. Please check again later.</Text></View>;
       case 'NotesTab':
         return <NotesScreen />;
       case 'VideosTab':
@@ -93,7 +93,7 @@ export const MainNavScreen: React.FC = () => {
   return (
     <View style={{ flex: 1, backgroundColor: AppColors.bgWarm }}>
       <TenaliTopAppBar onMenuPress={() => setDrawerOpen(true)} />
-      <View style={{ flex: 1 }}>{renderBody()}</View>
+      <View style={{ flex: 1, minHeight: 0, minWidth: 0 }}>{renderBody()}</View>
 
       <SafeAreaView edges={['bottom']} style={styles.tabBarWrap}>
         <View style={styles.tabBar}>
@@ -150,6 +150,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   tabItem: {
+    minHeight: 44,
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',

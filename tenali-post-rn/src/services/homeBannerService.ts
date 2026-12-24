@@ -248,40 +248,23 @@ export const HomeBannerService = {
         DataSync.emit('all');
         return created;
       }
-      if (error && !isFallbackableError(error)) {
-        throw new Error(error.message || 'Failed to save banner record.');
-      }
       if (error) {
-        console.warn('[HomeBannerService] DB insert fallback:', error.message);
+        throw new Error(error.message || 'Failed to save banner record.');
       }
     }
 
-    const localCreated: HomeBanner = {
-      id: `local_${Date.now()}`,
-      title: payload.title,
-      category: payload.category,
-      imageUrl: payload.image_url,
-      storagePath: payload.storage_path,
-      actionType: payload.action_type,
-      actionTarget: payload.action_target,
-      isActive: payload.is_active,
-      displayOrder: payload.display_order,
-      createdAt: new Date().toISOString(),
-    };
-    const local = await readLocalBanners();
-    await writeLocalBanners([localCreated, ...local]);
-    DataSync.emit('all');
-    return localCreated;
+    throw new Error('The poster was not saved to the server. Check the connection and try again.');
   },
 
   async toggleBannerActive(id: string, isActive: boolean): Promise<void> {
     const client = SupabaseService.client;
-    if (client && !id.startsWith('local_')) {
+    if (!client || id.startsWith('local_')) throw new Error('This poster has not been saved to the server. Upload it again.');
+    if (client) {
       const { error } = await client
         .from('home_banners')
         .update({ is_active: isActive })
         .eq('id', id);
-      if (error && !isFallbackableError(error)) {
+      if (error) {
         throw new Error(error.message || 'Failed to update banner status.');
       }
     }
@@ -297,10 +280,11 @@ export const HomeBannerService = {
     if (client && !banner.id.startsWith('local_')) {
       const storagePath = extractStoragePath(banner);
       if (storagePath) {
-        await client.storage.from(BUCKET_NAME).remove([storagePath]);
+        const { error: storageError } = await client.storage.from(BUCKET_NAME).remove([storagePath]);
+        if (storageError) throw new Error('Could not remove the poster image: ' + storageError.message);
       }
       const { error } = await client.from('home_banners').delete().eq('id', banner.id);
-      if (error && !isFallbackableError(error)) {
+      if (error) {
         throw new Error(error.message || 'Failed to delete banner record.');
       }
     }

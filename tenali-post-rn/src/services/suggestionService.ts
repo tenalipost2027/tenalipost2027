@@ -112,9 +112,7 @@ export const SuggestionService = {
           .order('created_at', { ascending: false });
         if (!error && Array.isArray(data)) {
           const remote = data.map(mapRow);
-          const seen = new Set(remote.map((r) => r.id));
-          const merged = [...remote, ...local.filter((l) => !seen.has(l.id))];
-          return merged.sort(
+          return remote.sort(
             (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
           );
         }
@@ -131,10 +129,9 @@ export const SuggestionService = {
     const client = SupabaseService.client;
     if (client && !id.startsWith('local_sug_')) {
       try {
-        await client.from('suggestions').delete().eq('id', id);
-      } catch {
-        // Ignore
-      }
+        const { error } = await client.from('suggestions').delete().eq('id', id);
+        if (error) throw error;
+      } catch (error) { throw error; }
     }
     const local = await readLocal();
     await writeLocal(local.filter((s) => s.id !== id));

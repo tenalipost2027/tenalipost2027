@@ -63,7 +63,7 @@ export const StatusBadge: React.FC<{
 const styles = StyleSheet.create({
   statCard: {
     flex: 1,
-    minWidth: '45%',
+    minWidth: 154,
     backgroundColor: AppColors.surfaceWhite,
     borderRadius: 14,
     borderWidth: 1,
@@ -89,6 +89,8 @@ const styles = StyleSheet.create({
     color: AppColors.textSecondary,
   },
   sectionHeader: {
+    flexWrap: 'wrap',
+    gap: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -106,6 +108,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   actionBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: AppColors.primaryNavy,
     paddingHorizontal: 12,
     paddingVertical: 6,

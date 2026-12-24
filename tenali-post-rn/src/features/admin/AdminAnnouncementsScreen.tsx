@@ -1,14 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   FlatList,
   Modal,
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
+import { Alert, TouchableOpacity } from '../../shared/AdminControls';
 import { Ionicons } from '@expo/vector-icons';
 import { AppColors, AppStyles } from '../../core/theme';
 import { TenaliTopAppBar } from '../../shared/TenaliTopAppBar';
@@ -20,6 +19,7 @@ export const AdminAnnouncementsScreen: React.FC = () => {
   const { user } = useAuth();
   const {
     announcements,
+    errorMessage,
     loadAnnouncements,
     createAnnouncement,
     updateAnnouncement,
@@ -41,12 +41,16 @@ export const AdminAnnouncementsScreen: React.FC = () => {
         data={announcements}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
+        ListEmptyComponent={<Text style={{ padding: 20 }}>No notices yet. Choose “New notice” to write one.</Text>}
         ListHeaderComponent={
+          <View>
+          {errorMessage && <Text accessibilityRole="alert" style={{ color: AppColors.errorRed, padding: 12 }}>{errorMessage}</Text>}
           <AdminSectionHeader
-            title="Published & Draft Circulars"
-            actionLabel="+ New Circular"
+            title="Student notices"
+            actionLabel="+ New notice"
             onAction={() => setModalOpen(true)}
           />
+          </View>
         }
         renderItem={({ item }) => (
           <View style={[AppStyles.card, styles.card]}>
@@ -112,13 +116,14 @@ export const AdminAnnouncementsScreen: React.FC = () => {
               <TouchableOpacity
                 style={AppStyles.primaryButton}
                 onPress={async () => {
-                  if (!title.trim() || !message.trim()) return;
-                  await createAnnouncement({
+                  if (!title.trim() || !message.trim()) { Alert.alert('Details needed', 'Enter a title and a message.'); return; }
+                  const saved = await createAnnouncement({
                     title,
                     message,
                     isPublished: true,
                     createdBy: user?.id,
                   });
+                  if (!saved) return;
                   setTitle('');
                   setMessage('');
                   setModalOpen(false);

@@ -29,9 +29,11 @@ export const VideosScreen: React.FC = () => {
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const [examList, folderList, videoList] = await Promise.all([
         DataService.getExams(),
@@ -42,6 +44,8 @@ export const VideosScreen: React.FC = () => {
       setExams(cadreExams);
       setFolders(folderList);
       setVideos(videoList);
+    } catch {
+      setError('Unable to load videos. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -253,6 +257,7 @@ export const VideosScreen: React.FC = () => {
         </View>
       )}
 
+      {error && <View style={{ padding: 16, gap: 12 }}><Text accessibilityRole="alert">{error}</Text><TouchableOpacity style={AppStyles.primaryButton} onPress={loadData}><Text style={AppStyles.primaryButtonText}>Retry</Text></TouchableOpacity></View>}
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={AppColors.primaryNavy} />
@@ -339,9 +344,7 @@ export const VideosScreen: React.FC = () => {
                 {selectedFolderId ? 'This Folder is Empty' : 'No Video Folders Yet'}
               </Text>
               <Text style={styles.emptySub}>
-                {selectedFolderId
-                  ? `Create a subfolder or add YouTube videos / playlists inside "${activeFolder?.name}" from Admin → Videos.`
-                  : 'Create a folder and add YouTube videos or playlists from Admin → Videos.'}
+                {searchQuery ? 'Try a different search.' : 'Published lessons will appear here.'}
               </Text>
             </View>
           )}
@@ -365,6 +368,8 @@ const styles = StyleSheet.create({
     borderBottomColor: AppColors.borderSubtle,
   },
   chip: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 16,
@@ -408,7 +413,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: AppColors.borderSubtle,
   },
-  searchInput: { flex: 1, fontSize: 13, color: AppColors.textPrimary },
+  searchInput: { flex: 1, fontSize: 16, color: AppColors.textPrimary },
   list: { padding: 16, gap: 12 },
   folderCard: { padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   folderIconBox: {

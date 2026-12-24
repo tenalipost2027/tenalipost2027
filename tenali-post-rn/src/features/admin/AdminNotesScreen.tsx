@@ -1,15 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   Modal,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
+import { Alert, TouchableOpacity } from '../../shared/AdminControls';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { AppColors, AppStyles } from '../../core/theme';
@@ -104,28 +103,12 @@ export const AdminNotesScreen: React.FC = () => {
       const f = res.assets[0];
       if (!noteTitle) setNoteTitle(f.name.replace(/\.pdf$/i, ''));
       setPickedSize(SizeFormatter.formatBytes(f.size ?? 102400));
-      if (Platform.OS === 'web' && (f as any).file instanceof Blob && (f.size ?? 0) <= 3 * 1024 * 1024) {
-        try {
-          const dataUrl = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(String(reader.result || ''));
-            reader.onerror = () => reject(reader.error);
-            reader.readAsDataURL((f as any).file);
-          });
-          if (dataUrl) {
-            setNoteUrl(dataUrl);
-            return;
-          }
-        } catch {
-          // fallback to URI
-        }
-      }
       setNoteUrl(f.uri);
     }
   };
 
   const handleSaveFolder = async () => {
-    if (!folderName.trim()) return;
+    if (!folderName.trim()) { Alert.alert('Name needed', 'Enter a folder name.'); return; }
     if (editingFolder) {
       await updateNoteFolder({ ...editingFolder, name: folderName.trim() });
     } else {
@@ -139,7 +122,7 @@ export const AdminNotesScreen: React.FC = () => {
   const handleAddLanguage = async () => {
     const code = langCodeInput.trim().toLowerCase();
     const name = langNameInput.trim();
-    if (!code || !name) return;
+    if (!code || !name) { Alert.alert('Details needed', 'Enter the language code and name.'); return; }
     await createMedium(code, name);
     setSelectedMediumCode(code);
     setLangCodeInput('');
@@ -428,7 +411,7 @@ export const AdminNotesScreen: React.FC = () => {
               <TouchableOpacity
                 style={AppStyles.primaryButton}
                 onPress={async () => {
-                  if (!noteTitle.trim()) return;
+                  if (!noteTitle.trim()) { Alert.alert('Title needed', 'Enter a name for this PDF.'); return; }
                   const created = await createPdfMaterial({
                     id: `pdf-${Date.now()}`,
                     title: noteTitle.trim(),
@@ -500,7 +483,7 @@ export const AdminNotesScreen: React.FC = () => {
                 style={AppStyles.primaryButton}
                 onPress={async () => {
                   if (publishNoteTarget) {
-                    await updatePdfMaterial({ ...publishNoteTarget, isPublished: true });
+                    await updatePdfMaterial({ ...publishNoteTarget, isPublished: true, allowDownload });
                   }
                   setPublishNoteTarget(null);
                 }}

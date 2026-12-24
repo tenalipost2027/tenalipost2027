@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Modal,
   Platform,
@@ -9,9 +8,9 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
+import { Alert, TouchableOpacity } from '../../shared/AdminControls';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { AppColors, AppStyles } from '../../core/theme';
@@ -28,6 +27,7 @@ import { AdminSectionHeader } from '../../core/widgets/AdminUi';
 import { VideoFolder, VideoLesson } from '../../models';
 import { useAdmin } from '../../providers/AdminContext';
 import { useAuth } from '../../providers/AuthContext';
+import { AuthService } from '../../services/authService';
 import { TenaliTopAppBar } from '../../shared/TenaliTopAppBar';
 
 const GENERAL_FOLDER_ID = '__general__';
@@ -268,25 +268,29 @@ export const AdminVideosScreen: React.FC = () => {
   };
 
   const handleSaveFolder = async () => {
-    if (!fName.trim()) return;
-    const folderId = editingFolder?.id || `vfolder-${Date.now()}`;
-    await saveVideoFolder(
-      {
-        id: folderId,
-        examId: fExamId,
-        parentFolderId: fParentFolderId,
-        name: fName.trim(),
-        description: fDesc.trim() || null,
-        displayOrder:
-          editingFolder?.displayOrder ?? videoFolders.filter((f) => f.examId === fExamId).length + 1,
-      },
-      adminEmail
-    );
-    setSelectedExamId(fExamId);
-    // Automatically open the newly created (or edited) folder in Video Management
-    setOpenedFolderId(folderId);
-    setSearchQuery('');
-    setFolderModal(false);
+    if (!fName.trim()) { Alert.alert('Name needed', 'Enter a folder name.'); return; }
+    try {
+      const folderId = editingFolder?.id || `vfolder-${Date.now()}`;
+      await saveVideoFolder(
+        {
+          id: folderId,
+          examId: fExamId,
+          parentFolderId: fParentFolderId,
+          name: fName.trim(),
+          description: fDesc.trim() || null,
+          displayOrder:
+            editingFolder?.displayOrder ?? videoFolders.filter((f) => f.examId === fExamId).length + 1,
+        },
+        adminEmail
+      );
+      setSelectedExamId(fExamId);
+      // Automatically open the newly created (or edited) folder in Video Management
+      setOpenedFolderId(folderId);
+      setSearchQuery('');
+      setFolderModal(false);
+    } catch (e: any) {
+      Alert.alert('Save Folder Failed', e?.message ?? String(e));
+    }
   };
 
   const handleSaveVideo = async () => {
@@ -388,55 +392,81 @@ export const AdminVideosScreen: React.FC = () => {
     const chosen = impPreview.filter((i) => impSelectedIds.has(i.videoId));
     if (chosen.length === 0) return;
 
-    const isPlaylist = Boolean(impPlaylistUrl.trim());
-    let targetFolderId = impFolderId;
-    if (isPlaylist || impNewFolderName.trim()) {
-      const playlistFolderName =
-        impNewFolderName.trim() || `YouTube Playlist (${chosen.length} Videos)`;
-      const newFolderId = `vfolder-pl-${Date.now()}`;
-      await saveVideoFolder(
-        {
-          id: newFolderId,
-          examId: impExamId,
-          parentFolderId: impFolderId ?? null,
-          name: playlistFolderName,
-          description: 'Imported YouTube Playlist Folder',
-          displayOrder: foldersForImportModal.length + 1,
-        },
-        adminEmail
-      );
-      targetFolderId = newFolderId;
+    try {
+      const isPlaylist = Boolean(impPlaylistUrl.trim());
+      let targetFolderId = impFolderId;
+      if (isPlaylist || impNewFolderName.trim()) {
+        const playlistFolderName =
+          impNewFolderName.trim() || `YouTube Playlist (${chosen.length} Videos)`;
+        const newFolderId = `vfolder-pl-${Date.now()}`;
+        await saveVideoFolder(
+          {
+            id: newFolderId,
+            examId: impExamId,
+            parentFolderId: impFolderId ?? null,
+            name: playlistFolderName,
+            description: 'Imported YouTube Playlist Folder',
+            displayOrder: foldersForImportModal.length + 1,
+          },
+          adminEmail
+        );
+        targetFolderId = newFolderId;
+      }
+
+      const baseOrder = videos.filter((v) => v.examId === impExamId).length;
+      const lessons: VideoLesson[] = chosen.map((item, idx) => ({
+        id: `vid-${Date.now()}-${idx}-${item.videoId}`,
+        examId: impExamId,
+        folderId: targetFolderId,
+        title: item.title,
+        description: item.description || 'Departmental video class',
+        videoUrl: item.videoUrl,
+        thumbnailUrl: item.thumbnailUrl,
+        duration: item.duration || 'Video',
+        languageCode: impLang,
+        isFree: true,
+        displayOrder: baseOrder + idx + 1,
+      }));
+
+      await saveVideosBatch(lessons, adminEmail);
+      setSelectedExamId(impExamId);
+      setOpenedFolderId(targetFolderId ?? GENERAL_FOLDER_ID);
+      setImportModal(false);
+      setImpPlaylistUrl('');
+      setImpBulkLinks('');
+      setImpNewFolderName('');
+      setImpPreview([]);
+      setImpWarning(null);
+    } catch (e: any) {
+      Alert.alert('Import Failed', e?.message ?? String(e));
     }
-
-    const baseOrder = videos.filter((v) => v.examId === impExamId).length;
-    const lessons: VideoLesson[] = chosen.map((item, idx) => ({
-      id: `vid-${Date.now()}-${idx}-${item.videoId}`,
-      examId: impExamId,
-      folderId: targetFolderId,
-      title: item.title,
-      description: item.description || 'Departmental video class',
-      videoUrl: item.videoUrl,
-      thumbnailUrl: item.thumbnailUrl,
-      duration: item.duration || 'Video',
-      languageCode: impLang,
-      isFree: true,
-      displayOrder: baseOrder + idx + 1,
-    }));
-
-    await saveVideosBatch(lessons, adminEmail);
-    setSelectedExamId(impExamId);
-    setOpenedFolderId(targetFolderId ?? GENERAL_FOLDER_ID);
-    setImportModal(false);
-    setImpPlaylistUrl('');
-    setImpBulkLinks('');
-    setImpNewFolderName('');
-    setImpPreview([]);
-    setImpWarning(null);
   };
 
   return (
     <View style={AppStyles.screenContainer}>
       <TenaliTopAppBar title="Videos Management" showBack />
+
+      {AuthService.isGoogleSession && (
+        <View
+          style={{
+            marginHorizontal: 14,
+            marginTop: 10,
+            padding: 10,
+            borderRadius: 10,
+            backgroundColor: '#FFF7ED',
+            borderWidth: 1,
+            borderColor: '#FDBA74',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <Ionicons name="warning-outline" size={18} color="#C2410C" />
+          <Text style={{ flex: 1, fontSize: 12, color: '#9A3412', lineHeight: 16 }}>
+            Signed in with standalone Google OAuth. To publish videos so all users can see them, sign in with your Admin Email & Password.
+          </Text>
+        </View>
+      )}
 
       <View style={styles.examBar}>
         {exams.map((ex) => {
@@ -463,8 +493,6 @@ export const AdminVideosScreen: React.FC = () => {
           <AdminSectionHeader
             title={`Topic Folders (${rootFolders.length})`}
             subtitle="Create a folder, nest subfolders inside it, and add YouTube videos or playlists"
-            actionLabel="+ Create Folder"
-            onAction={() => openCreateFolder(null)}
           />
 
           <View style={styles.quickActionBar}>
@@ -1202,8 +1230,11 @@ const styles = StyleSheet.create({
     borderBottomColor: AppColors.borderSubtle,
   },
   scroll: { padding: 16, paddingBottom: 40 },
-  quickActionBar: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+  quickActionBar: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14 },
   quickBtnPrimary: {
+    minWidth: 180,
+    minHeight: 44,
+    paddingHorizontal: 12,
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1214,6 +1245,8 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   quickBtnMaroon: {
+    flexGrow: 1,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1303,7 +1336,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconBtn: { padding: 6 },
+  iconBtn: { padding: 6, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   lessonIndex: { fontSize: 10, fontWeight: '600', color: AppColors.secondaryMaroon },
   title: { fontSize: 14, fontWeight: '600', color: AppColors.primaryNavy },
   sub: { fontSize: 12, color: AppColors.textSecondary, marginTop: 2 },
@@ -1377,5 +1410,5 @@ const styles = StyleSheet.create({
   },
   thumbPreviewImg: { width: 88, height: 52, borderRadius: 8, backgroundColor: AppColors.primaryNavy },
   thumbPreviewLabel: { fontSize: 12, fontWeight: '500', color: AppColors.primaryNavy },
-  modalBtns: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 },
+  modalBtns: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 10, marginTop: 4 },
 });

@@ -5,6 +5,7 @@ import {
   AdminAuditLog,
   Chapter,
   Exam,
+  examFromJson,
   LiveTest,
   LiveTestSubmission,
   Question,
@@ -236,6 +237,11 @@ class AdminServiceClass {
 
   async getExams(): Promise<Exam[]> {
     await this._hydrateCoreStore();
+    if (SupabaseService.client) {
+      const { data, error } = await SupabaseService.client.from('exams').select('*').order('sort_order');
+      if (error) throw error;
+      this._exams = (data ?? []).map(examFromJson);
+    }
     return this._exams.map((ex) => {
       const chCount = this._chapters.filter((c) => c.examId === ex.id).length;
       const qCount = this._questions.filter((q) => q.examId === ex.id).length;
@@ -245,6 +251,11 @@ class AdminServiceClass {
 
   async saveExam(exam: Exam, adminEmail = AppConstants.authorizedAdminEmail): Promise<void> {
     await this._hydrateCoreStore();
+    if (!SupabaseService.client) throw new Error('Sign in before saving.');
+    const { error } = await SupabaseService.client.from('exams').upsert({
+      id: exam.id, title: exam.title, code: exam.code, subtitle: exam.subtitle, icon_name: exam.iconName,
+    });
+    if (error) throw error;
     const idx = this._exams.findIndex((e) => e.id === exam.id);
     if (idx !== -1) this._exams[idx] = exam;
     else this._exams.push(exam);
@@ -268,6 +279,13 @@ class AdminServiceClass {
         `Cannot delete Exam "${examId}": It still contains ${cCount} chapters and ${qCount} questions.`
       );
     }
+    if (!SupabaseService.client) throw new Error('Sign in before deleting.');
+    const counts = await Promise.all(['videos','video_folders','chapters','notes'].map(table =>
+      SupabaseService.client!.from(table).select('id', { count: 'exact', head: true }).eq('exam_id', examId)));
+    if (counts.some(result => result.error)) throw new Error('Could not check category contents. Please try again.');
+    if (counts.some(result => (result.count || 0) > 0)) throw new Error('This category contains lessons or folders. Move them first.');
+    const { error } = await SupabaseService.client.from('exams').delete().eq('id', examId);
+    if (error) throw error;
     this._exams = this._exams.filter((e) => e.id !== examId);
     await this.recordAuditLog({
       adminEmail,
@@ -336,6 +354,40 @@ class AdminServiceClass {
     return c !== null && !AuthService.isLocalSession;
   }
 
+  private _formatVideoRemoteError(error: any, action: string): Error {
+    const code = String(error?.code ?? '');
+    const msg = String(error?.message ?? error ?? 'Unknown Supabase error');
+    const lower = msg.toLowerCase();
+    if (
+      code === '42501' ||
+      lower.includes('row-level security') ||
+      lower.includes('permission denied')
+    ) {
+      if (AuthService.isGoogleSession) {
+        return new Error(
+          `Could not ${action} to the server (RLS blocked). You are signed in with standalone Google OAuth without a Supabase Admin session. Please sign in with your Admin Email & Password (${AppConstants.authorizedAdminEmail}) so videos save to the database for all users.`
+        );
+      }
+      return new Error(
+        `Permission denied while trying to ${action} in Supabase (RLS). Verify your account (${AppConstants.authorizedAdminEmail}) is authorized in public.admin_users.`
+      );
+    }
+    if (code === '23503' || lower.includes('foreign key')) {
+      return new Error(
+        `Could not ${action} in Supabase because the exam or folder ID is missing in the database (run supabase/FIX_VIDEOS_SEED_EXAMS.sql in Supabase SQL Editor).`
+      );
+    }
+    return new Error(`Could not ${action} in Supabase: ${msg}`);
+  }
+
+  private _assertCanPublishRemotely(action: string): void {
+    if (this._hasLiveAuthSession && AuthService.isGoogleSession) {
+      throw new Error(
+        `Cloud ${action} requires a Supabase Admin session. You are currently signed in via standalone Google OAuth, which only saves locally on this device. Please sign out and sign in with your Admin Email & Password (${AppConstants.authorizedAdminEmail}) so all users can see it.`
+      );
+    }
+  }
+
   private async _hydrateVideoStore(): Promise<void> {
     if (this._videosHydrated) return;
     this._videosHydrated = true;
@@ -390,25 +442,17 @@ class AdminServiceClass {
         const { data, error } = await query;
         if (!error && Array.isArray(data)) {
           const remote = data.map(videoFolderFromJson);
-          if (remote.length > 0 && !examId) {
-            const remoteIds = new Set(remote.map((r) => r.id));
-            const localOnly = this._videoFolders.filter((f) => !remoteIds.has(f.id));
-            this._videoFolders = [...remote, ...localOnly];
+          if (!examId) {
+            this._videoFolders = remote;
             await this._persistVideoStore();
           }
-          if (remote.length > 0) {
-            const remoteIds = new Set(remote.map((r) => r.id));
-            const localOnly = (examId
-              ? this._videoFolders.filter((f) => f.examId === examId)
-              : this._videoFolders
-            ).filter((f) => !remoteIds.has(f.id));
-            return [...remote, ...localOnly].sort(
-              (a, b) => a.displayOrder - b.displayOrder
-            );
-          }
+          return remote.sort((a, b) => a.displayOrder - b.displayOrder);
+        }
+        if (error) {
+          throw error;
         }
       } catch (e) {
-        console.warn('[AdminService] Remote video_folders query notice:', e);
+        throw e;
       }
     }
     const list = examId
@@ -422,35 +466,42 @@ class AdminServiceClass {
     adminEmail = AppConstants.authorizedAdminEmail
   ): Promise<void> {
     await this._hydrateVideoStore();
+    this._assertCanPublishRemotely('folder save');
+
+    if (this._hasLiveAuthSession && SupabaseService.client) {
+      const { error } = await SupabaseService.client.from('video_folders').upsert({
+        id: folder.id,
+        exam_id: folder.examId,
+        parent_folder_id: folder.parentFolderId ?? null,
+        name: folder.name,
+        description: folder.description ?? null,
+        display_order: folder.displayOrder,
+      });
+      if (error) {
+        const msg = String(error.message || '').toLowerCase();
+        if (msg.includes('parent_folder_id')) {
+          const { error: fallbackError } = await SupabaseService.client
+            .from('video_folders')
+            .upsert({
+              id: folder.id,
+              exam_id: folder.examId,
+              name: folder.name,
+              description: folder.description ?? null,
+              display_order: folder.displayOrder,
+            });
+          if (fallbackError) {
+            throw this._formatVideoRemoteError(fallbackError, 'save video folder');
+          }
+        } else {
+          throw this._formatVideoRemoteError(error, 'save video folder');
+        }
+      }
+    }
+
     const idx = this._videoFolders.findIndex((f) => f.id === folder.id);
     if (idx !== -1) this._videoFolders[idx] = folder;
     else this._videoFolders.push(folder);
     await this._persistVideoStore();
-
-    if (this._hasLiveAuthSession && SupabaseService.client) {
-      try {
-        const { error } = await SupabaseService.client.from('video_folders').upsert({
-          id: folder.id,
-          exam_id: folder.examId,
-          parent_folder_id: folder.parentFolderId ?? null,
-          name: folder.name,
-          description: folder.description ?? null,
-          display_order: folder.displayOrder,
-        });
-        if (error) {
-          // Fallback if parent_folder_id migration hasn't been applied in Supabase yet
-          await SupabaseService.client.from('video_folders').upsert({
-            id: folder.id,
-            exam_id: folder.examId,
-            name: folder.name,
-            description: folder.description ?? null,
-            display_order: folder.displayOrder,
-          });
-        }
-      } catch (e) {
-        console.warn('[AdminService] Remote video_folder upsert notice:', e);
-      }
-    }
 
     await this.recordAuditLog({
       adminEmail,
@@ -467,6 +518,18 @@ class AdminServiceClass {
     adminEmail = AppConstants.authorizedAdminEmail
   ): Promise<void> {
     await this._hydrateVideoStore();
+    this._assertCanPublishRemotely('folder delete');
+
+    if (this._hasLiveAuthSession && SupabaseService.client) {
+      const { error } = await SupabaseService.client
+        .from('video_folders')
+        .delete()
+        .eq('id', folderId);
+      if (error) {
+        throw this._formatVideoRemoteError(error, 'delete video folder');
+      }
+    }
+
     const toDelete = new Set<string>([folderId]);
     let added = true;
     while (added) {
@@ -483,14 +546,6 @@ class AdminServiceClass {
       v.folderId && toDelete.has(v.folderId) ? { ...v, folderId: null } : v
     );
     await this._persistVideoStore();
-
-    if (this._hasLiveAuthSession && SupabaseService.client) {
-      try {
-        await SupabaseService.client.from('video_folders').delete().eq('id', folderId);
-      } catch (e) {
-        console.warn('[AdminService] Remote video_folder delete notice:', e);
-      }
-    }
 
     await this.recordAuditLog({
       adminEmail,
@@ -514,25 +569,17 @@ class AdminServiceClass {
         const { data, error } = await query;
         if (!error && Array.isArray(data)) {
           const remote = data.map(videoLessonFromJson);
-          if (remote.length > 0 && !examId) {
-            const remoteIds = new Set(remote.map((r) => r.id));
-            const localOnly = this._videos.filter((v) => !remoteIds.has(v.id));
-            this._videos = [...remote, ...localOnly];
+          if (!examId) {
+            this._videos = remote;
             await this._persistVideoStore();
           }
-          if (remote.length > 0) {
-            const remoteIds = new Set(remote.map((r) => r.id));
-            const localOnly = (examId
-              ? this._videos.filter((v) => v.examId === examId)
-              : this._videos
-            ).filter((v) => !remoteIds.has(v.id));
-            return [...remote, ...localOnly].sort(
-              (a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0)
-            );
-          }
+          return remote.sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+        }
+        if (error) {
+          throw error;
         }
       } catch (e) {
-        console.warn('[AdminService] Remote videos query notice:', e);
+        throw e;
       }
     }
     const list = examId ? this._videos.filter((v) => v.examId === examId) : [...this._videos];
@@ -544,31 +591,32 @@ class AdminServiceClass {
     adminEmail = AppConstants.authorizedAdminEmail
   ): Promise<void> {
     await this._hydrateVideoStore();
+    this._assertCanPublishRemotely('video upload');
+
+    if (this._hasLiveAuthSession && SupabaseService.client) {
+      const { error } = await SupabaseService.client.from('videos').upsert({
+        id: video.id,
+        title: video.title,
+        description: video.description,
+        youtube_url: video.videoUrl,
+        exam_id: video.examId,
+        folder_id: video.folderId ?? null,
+        chapter_id: video.chapterId ?? null,
+        thumbnail_url: video.thumbnailUrl ?? null,
+        duration: video.duration,
+        language: video.languageCode,
+        display_order: video.displayOrder ?? 0,
+        is_published: true,
+      });
+      if (error) {
+        throw this._formatVideoRemoteError(error, 'save video');
+      }
+    }
+
     const idx = this._videos.findIndex((v) => v.id === video.id);
     if (idx !== -1) this._videos[idx] = video;
     else this._videos.push(video);
     await this._persistVideoStore();
-
-    if (this._hasLiveAuthSession && SupabaseService.client) {
-      try {
-        await SupabaseService.client.from('videos').upsert({
-          id: video.id,
-          title: video.title,
-          description: video.description,
-          youtube_url: video.videoUrl,
-          exam_id: video.examId,
-          folder_id: video.folderId ?? null,
-          chapter_id: video.chapterId ?? null,
-          thumbnail_url: video.thumbnailUrl ?? null,
-          duration: video.duration,
-          language: video.languageCode,
-          display_order: video.displayOrder ?? 0,
-          is_published: true,
-        });
-      } catch (e) {
-        console.warn('[AdminService] Remote video upsert notice:', e);
-      }
-    }
 
     await this.recordAuditLog({
       adminEmail,
@@ -585,35 +633,36 @@ class AdminServiceClass {
     adminEmail = AppConstants.authorizedAdminEmail
   ): Promise<void> {
     await this._hydrateVideoStore();
+    this._assertCanPublishRemotely('video import');
+
+    if (this._hasLiveAuthSession && SupabaseService.client && videos.length > 0) {
+      const { error } = await SupabaseService.client.from('videos').upsert(
+        videos.map((v) => ({
+          id: v.id,
+          title: v.title,
+          description: v.description,
+          youtube_url: v.videoUrl,
+          exam_id: v.examId,
+          folder_id: v.folderId ?? null,
+          chapter_id: v.chapterId ?? null,
+          thumbnail_url: v.thumbnailUrl ?? null,
+          duration: v.duration,
+          language: v.languageCode,
+          display_order: v.displayOrder ?? 0,
+          is_published: true,
+        }))
+      );
+      if (error) {
+        throw this._formatVideoRemoteError(error, 'import videos');
+      }
+    }
+
     for (const video of videos) {
       const idx = this._videos.findIndex((v) => v.id === video.id);
       if (idx !== -1) this._videos[idx] = video;
       else this._videos.push(video);
     }
     await this._persistVideoStore();
-
-    if (this._hasLiveAuthSession && SupabaseService.client && videos.length > 0) {
-      try {
-        await SupabaseService.client.from('videos').upsert(
-          videos.map((v) => ({
-            id: v.id,
-            title: v.title,
-            description: v.description,
-            youtube_url: v.videoUrl,
-            exam_id: v.examId,
-            folder_id: v.folderId ?? null,
-            chapter_id: v.chapterId ?? null,
-            thumbnail_url: v.thumbnailUrl ?? null,
-            duration: v.duration,
-            language: v.languageCode,
-            display_order: v.displayOrder ?? 0,
-            is_published: true,
-          }))
-        );
-      } catch (e) {
-        console.warn('[AdminService] Remote batch video upsert notice:', e);
-      }
-    }
 
     await this.recordAuditLog({
       adminEmail,
@@ -630,16 +679,17 @@ class AdminServiceClass {
     adminEmail = AppConstants.authorizedAdminEmail
   ): Promise<void> {
     await this._hydrateVideoStore();
-    this._videos = this._videos.filter((v) => v.id !== videoId);
-    await this._persistVideoStore();
+    this._assertCanPublishRemotely('video delete');
 
     if (this._hasLiveAuthSession && SupabaseService.client) {
-      try {
-        await SupabaseService.client.from('videos').delete().eq('id', videoId);
-      } catch (e) {
-        console.warn('[AdminService] Remote video delete notice:', e);
+      const { error } = await SupabaseService.client.from('videos').delete().eq('id', videoId);
+      if (error) {
+        throw this._formatVideoRemoteError(error, 'delete video');
       }
     }
+
+    this._videos = this._videos.filter((v) => v.id !== videoId);
+    await this._persistVideoStore();
 
     await this.recordAuditLog({
       adminEmail,
@@ -744,6 +794,14 @@ class AdminServiceClass {
     status?: string;
   }): Promise<StudentRecord[]> {
     await this._hydrateCoreStore();
+    if (!SupabaseService.client) throw new Error('Sign in to view students.');
+    const { data, error } = await SupabaseService.client.from('profiles').select('*').order('created_at', { ascending: false });
+    if (error) throw error;
+    this._students = (data ?? []).filter(p => p.role !== 'admin' && p.email !== AppConstants.authorizedAdminEmail).map(p => ({
+      id: p.id, email: p.email, fullName: p.full_name, phoneNumber: p.phone_number || '', postalCircle: p.location || '',
+      targetExam: '', status: p.status === 'suspended' ? 'Suspended' : 'Active', registeredAt: p.created_at,
+      lastActiveAt: p.updated_at, totalTestsAttempted: 0, averagePercentage: 0, testAttempts: [],
+    }));
     return this._students.filter((s) => {
       if (filters?.circle && filters.circle !== 'All Circles' && s.postalCircle !== filters.circle)
         return false;
@@ -767,6 +825,10 @@ class AdminServiceClass {
     newStatus: 'Active' | 'Suspended',
     adminEmail = AppConstants.authorizedAdminEmail
   ): Promise<void> {
+    if (!SupabaseService.client) throw new Error('Sign in to update an account.');
+    if (studentId === AuthService.currentUser?.id) throw new Error('You cannot suspend your own administrator account.');
+    const { data, error } = await SupabaseService.client.from('profiles').update({ status: newStatus.toLowerCase() }).eq('id', studentId).select('id').single();
+    if (error || !data) throw error || new Error('Student account was not updated.');
     const idx = this._students.findIndex((s) => s.id === studentId);
     if (idx !== -1) {
       this._students[idx] = { ...this._students[idx], status: newStatus };

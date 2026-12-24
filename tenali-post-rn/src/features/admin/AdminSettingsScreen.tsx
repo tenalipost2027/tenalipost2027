@@ -1,15 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
+import { Alert, TouchableOpacity, Switch } from '../../shared/AdminControls';
 import { AppColors, AppStyles } from '../../core/theme';
 import { TenaliTopAppBar } from '../../shared/TenaliTopAppBar';
 import { AdminSectionHeader } from '../../core/widgets/AdminUi';
@@ -26,6 +24,7 @@ export const AdminSettingsScreen: React.FC = () => {
   const [tickerText, setTickerText] = useState(settings.liveNotificationText);
   const [tickerLink, setTickerLink] = useState(settings.liveNotificationLink);
 
+  const [saving, setSaving] = useState(false);
   const [testingDb, setTestingDb] = useState(false);
   const [dbResult, setDbResult] = useState<SupabaseConnectionResult | null>(null);
 
@@ -43,6 +42,8 @@ export const AdminSettingsScreen: React.FC = () => {
   }, [settings]);
 
   const handleSave = async () => {
+    setSaving(true);
+    try {
     await updateSettings({
       maintenanceMode,
       mcqEnabled,
@@ -51,7 +52,8 @@ export const AdminSettingsScreen: React.FC = () => {
       liveNotificationText: tickerText,
       liveNotificationLink: tickerLink,
     });
-    Alert.alert('Saved', 'Global LMS settings updated.');
+    Alert.alert('Saved', 'Your changes are now saved to the student app.');
+    } finally { setSaving(false); }
   };
 
   const handleTestDb = async () => {
@@ -65,16 +67,16 @@ export const AdminSettingsScreen: React.FC = () => {
     <View style={AppStyles.screenContainer}>
       <TenaliTopAppBar title="LMS Settings" showBack />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <AdminSectionHeader title="Feature Flags & Maintenance" />
+        <AdminSectionHeader title="What students can use" />
         <View style={[AppStyles.card, styles.card]}>
-          <ToggleRow label="Maintenance Mode" value={maintenanceMode} onChange={setMaintenanceMode} />
+          <ToggleRow label="Pause the app for maintenance" value={maintenanceMode} onChange={setMaintenanceMode} />
           <ToggleRow label="MCQ Practice Enabled" value={mcqEnabled} onChange={setMcqEnabled} />
           <ToggleRow label="Live Tests Enabled" value={liveTestEnabled} onChange={setLiveTestEnabled} />
         </View>
 
-        <AdminSectionHeader title="Live Notification Ticker" />
+        <AdminSectionHeader title="Message at the top of the home screen" />
         <View style={[AppStyles.card, styles.card]}>
-          <ToggleRow label="Show Live Ticker Banner" value={tickerEnabled} onChange={setTickerEnabled} />
+          <ToggleRow label="Show this message" value={tickerEnabled} onChange={setTickerEnabled} />
           <TextInput
             style={AppStyles.input}
             placeholder="Ticker announcement text"
@@ -90,17 +92,17 @@ export const AdminSettingsScreen: React.FC = () => {
           />
         </View>
 
-        <TouchableOpacity style={AppStyles.primaryButton} onPress={handleSave}>
-          <Text style={AppStyles.primaryButtonText}>Save LMS Settings</Text>
+        <TouchableOpacity style={AppStyles.primaryButton} onPress={handleSave} disabled={saving}>
+          <Text style={AppStyles.primaryButtonText}>{saving ? 'Saving…' : 'Save changes'}</Text>
         </TouchableOpacity>
 
-        <AdminSectionHeader title="Supabase Backend Diagnostics" />
+        <AdminSectionHeader title="Check the connection" />
         <View style={[AppStyles.card, styles.card]}>
           <TouchableOpacity style={AppStyles.navyButton} onPress={handleTestDb} disabled={testingDb}>
             {testingDb ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={AppStyles.primaryButtonText}>Test Supabase Connection</Text>
+              <Text style={AppStyles.primaryButtonText}>Check connection</Text>
             )}
           </TouchableOpacity>
           {dbResult && (

@@ -84,6 +84,7 @@ export const ProfileCompletionScreen: React.FC = () => {
                 if (errorMsg) setErrorMsg(null);
               }}
               placeholder="Enter full name"
+              placeholderTextColor={AppColors.textMuted}
             />
           </View>
 
@@ -102,6 +103,7 @@ export const ProfileCompletionScreen: React.FC = () => {
               keyboardType="email-address"
               autoCapitalize="none"
               placeholder="Enter email address"
+              placeholderTextColor={AppColors.textMuted}
             />
           </View>
 
@@ -119,6 +121,7 @@ export const ProfileCompletionScreen: React.FC = () => {
               keyboardType="phone-pad"
               maxLength={10}
               placeholder="10-digit mobile number"
+              placeholderTextColor={AppColors.textMuted}
             />
           </View>
 
@@ -133,7 +136,8 @@ export const ProfileCompletionScreen: React.FC = () => {
                 setLocation(t);
                 if (errorMsg) setErrorMsg(null);
               }}
-              placeholder="e.g. Andhra Pradesh Circle / Tenali Division"
+              placeholder="e.g. AP Circle / Tenali"
+              placeholderTextColor={AppColors.textMuted}
             />
           </View>
 

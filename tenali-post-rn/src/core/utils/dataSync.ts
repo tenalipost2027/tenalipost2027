@@ -33,7 +33,7 @@ class DataSyncBus {
       window.addEventListener?.('storage', (ev) => {
         if (
           ev.key &&
-          (ev.key.includes('tenali_post') || ev.key.includes('tenali_'))
+          ev.key === 'tenali_data_change'
         ) {
           this._handleExternalSync('all');
         }
@@ -73,6 +73,9 @@ class DataSyncBus {
 
   emit(topic: DataSyncTopic = 'all'): void {
     this._notifyLocal(topic);
+    if (!this._channel && typeof window !== 'undefined') {
+      try { window.localStorage.setItem('tenali_data_change', JSON.stringify({ topic, at: Date.now() })); } catch {}
+    }
     if (this._channel) {
       try {
         this._channel.postMessage(topic);

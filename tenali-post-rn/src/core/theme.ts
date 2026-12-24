@@ -55,6 +55,8 @@ export const AppColors = {
 
 export const AppStyles = StyleSheet.create({
   screenContainer: {
+    minWidth: 0,
+    minHeight: 0,
     flex: 1,
     backgroundColor: AppColors.bgWarm,
   },
@@ -111,6 +113,8 @@ export const AppStyles = StyleSheet.create({
     fontWeight: '500',
   },
   input: {
+    minHeight: 44,
+    minWidth: 0,
     backgroundColor: AppColors.surfaceWhite,
     borderWidth: 1,
     borderColor: AppColors.borderSubtle,
@@ -118,7 +122,7 @@ export const AppStyles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     fontFamily: AppFonts.regular,
-    fontSize: 15,
+    fontSize: 16,
     color: AppColors.textPrimary,
   },
 });

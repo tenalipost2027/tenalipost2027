@@ -32,6 +32,7 @@ export const LiveTestRunnerScreen: React.FC = () => {
     nextQuestion,
     previousQuestion,
     submitTest,
+    errorMessage,
   } = useLiveTest();
 
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -81,7 +82,7 @@ export const LiveTestRunnerScreen: React.FC = () => {
       <View style={AppStyles.screenContainer}>
         <TenaliTopAppBar title={currentTest?.title || 'Live Test'} showBack />
         <View style={styles.center}>
-          <Text style={styles.emptyText}>No questions loaded for this test.</Text>
+          <Text style={styles.emptyText}>{errorMessage || 'No questions loaded for this test.'}</Text>
         </View>
       </View>
     );
@@ -102,6 +103,7 @@ export const LiveTestRunnerScreen: React.FC = () => {
         }
       />
 
+      {errorMessage && <Text accessibilityRole="alert" style={{ color: AppColors.errorRed, padding: 14 }}>{errorMessage}</Text>}
       <View style={styles.progressBar}>
         <Text style={styles.progressText}>
           Q{currentIndex + 1} / {questions.length} • {attemptedCount} Attempted

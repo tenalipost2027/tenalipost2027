@@ -1,15 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   Modal,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
+import { Alert, TouchableOpacity } from '../../shared/AdminControls';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import * as DocumentPicker from 'expo-document-picker';
@@ -197,7 +196,7 @@ export const AdminLiveTestsScreen: React.FC = () => {
   };
 
   const handleSaveLtQuestion = async () => {
-    if (!qTest || !ltQText.trim() || !ltOptA.trim() || !ltOptB.trim()) return;
+    if (!qTest || !ltQText.trim() || !ltOptA.trim() || !ltOptB.trim()) { Alert.alert('Details needed', 'Enter a question and at least options A and B.'); return; }
     if (editingLtQ) {
       await updateLiveTestQuestion({
         ...editingLtQ,
@@ -230,7 +229,7 @@ export const AdminLiveTestsScreen: React.FC = () => {
   };
 
   const handleSaveFolder = async () => {
-    if (!folderName.trim()) return;
+    if (!folderName.trim()) { Alert.alert('Name needed', 'Enter a folder name.'); return; }
     if (editingFolder) {
       await updateLiveTestFolder({ ...editingFolder, name: folderName.trim() });
     } else {
@@ -244,7 +243,7 @@ export const AdminLiveTestsScreen: React.FC = () => {
   const handleAddLanguage = async () => {
     const code = langCodeInput.trim().toLowerCase();
     const name = langNameInput.trim();
-    if (!code || !name) return;
+    if (!code || !name) { Alert.alert('Details needed', 'Enter the language code and name.'); return; }
     await createMedium(code, name);
     setSelectedMediumCode(code);
     setLangCodeInput('');
@@ -620,7 +619,7 @@ export const AdminLiveTestsScreen: React.FC = () => {
               <TouchableOpacity
                 style={AppStyles.primaryButton}
                 onPress={async () => {
-                  if (!title.trim()) return;
+                  if (!title.trim()) { Alert.alert('Title needed', 'Enter a name for the test.'); return; }
                   await createLiveTest({
                     title,
                     description,

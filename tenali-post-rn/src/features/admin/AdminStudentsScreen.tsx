@@ -4,9 +4,9 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
+import { TouchableOpacity } from '../../shared/AdminControls';
 import { AppColors, AppStyles } from '../../core/theme';
 import { TenaliTopAppBar } from '../../shared/TenaliTopAppBar';
 import { StatusBadge } from '../../core/widgets/AdminUi';
@@ -15,7 +15,7 @@ import { useAuth } from '../../providers/AuthContext';
 
 export const AdminStudentsScreen: React.FC = () => {
   const { user } = useAuth();
-  const { students, loadStudents, toggleStudentStatus } = useAdmin();
+  const { errorMessage, students, loadStudents, toggleStudentStatus } = useAdmin();
   const [search, setSearch] = useState('');
 
   useEffect(() => {
@@ -35,6 +35,7 @@ export const AdminStudentsScreen: React.FC = () => {
       </View>
 
       <FlatList
+        ListEmptyComponent={<Text style={{ padding: 20 }}>{errorMessage || (search ? 'No students match your search.' : 'No registered students yet.')}</Text>}
         data={students}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
@@ -55,7 +56,7 @@ export const AdminStudentsScreen: React.FC = () => {
             </View>
             <View style={styles.footer}>
               <Text style={styles.perf}>
-                Tests: {item.totalTestsAttempted} • Avg: {item.averagePercentage.toFixed(1)}%
+                Registered {new Date(item.registeredAt).toLocaleDateString()}
               </Text>
               <TouchableOpacity
                 style={styles.toggleBtn}

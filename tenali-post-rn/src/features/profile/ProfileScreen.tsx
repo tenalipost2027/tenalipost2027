@@ -17,7 +17,7 @@ import { useAuth } from '../../providers/AuthContext';
 
 export const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const { user, isAdmin, updateProfile, signOut, isLoading } = useAuth();
+  const { user, updateProfile, signOut, isLoading } = useAuth();
 
   const [fullName, setFullName] = useState(user?.fullName ?? '');
   const [phone, setPhone] = useState(user?.phoneNumber ?? '');
@@ -51,7 +51,7 @@ export const ProfileScreen: React.FC = () => {
           <Text style={styles.email}>{user?.email || ''}</Text>
           <View style={styles.badge}>
             <Text style={styles.badgeText}>
-              {isAdmin ? 'ADMINISTRATOR' : 'VERIFIED ASPIRANT'}
+              VERIFIED ASPIRANT
             </Text>
           </View>
         </View>
@@ -89,19 +89,6 @@ export const ProfileScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        {isAdmin && (
-          <TouchableOpacity
-            style={[AppStyles.card, styles.adminBanner]}
-            onPress={() => navigation.navigate('AdminDashboard')}
-          >
-            <Ionicons name="shield-checkmark" size={24} color={AppColors.secondaryMaroon} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.adminTitle}>Open Admin Management Console</Text>
-              <Text style={styles.adminSub}>Manage MCQs, Live Tests, Notes & Students</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={AppColors.primaryNavy} />
-          </TouchableOpacity>
-        )}
 
         <TouchableOpacity style={styles.logoutBtn} onPress={handleSignOut}>
           <Ionicons name="log-out-outline" size={20} color={AppColors.secondaryMaroon} />
@@ -140,15 +127,6 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 16, fontWeight: '600', color: AppColors.primaryNavy },
   field: { gap: 4 },
   label: { fontSize: 12, fontWeight: '500', color: AppColors.textSecondary },
-  adminBanner: {
-    padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderColor: AppColors.secondaryMaroon,
-  },
-  adminTitle: { fontSize: 15, fontWeight: '600', color: AppColors.secondaryMaroon },
-  adminSub: { fontSize: 12, color: AppColors.textSecondary },
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',

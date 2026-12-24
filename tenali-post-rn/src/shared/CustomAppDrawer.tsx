@@ -26,7 +26,7 @@ export const CustomAppDrawer: React.FC<Props> = ({
   onSelectTab,
 }) => {
   const navigation = useNavigation<any>();
-  const { user, isAdmin, signOut } = useAuth();
+  const { user, signOut } = useAuth();
 
   const handleNav = (screen: string, isTab = false) => {
     onClose();
@@ -62,7 +62,7 @@ export const CustomAppDrawer: React.FC<Props> = ({
               </Text>
               <View style={styles.roleBadge}>
                 <Text style={styles.roleText}>
-                  {isAdmin ? 'ADMINISTRATOR' : 'POSTAL ASPIRANT'}
+                  POSTAL ASPIRANT
                 </Text>
               </View>
             </View>
@@ -109,23 +109,6 @@ export const CustomAppDrawer: React.FC<Props> = ({
               onPress={() => handleNav('Profile')}
             />
 
-            {isAdmin && (
-              <>
-                <View style={styles.divider} />
-                <Text style={styles.sectionLabel}>ADMINISTRATION</Text>
-                <DrawerItem
-                  icon="shield-checkmark-outline"
-                  label="Admin Console"
-                  highlight
-                  onPress={() => handleNav('AdminDashboard')}
-                />
-                <DrawerItem
-                  icon="megaphone-outline"
-                  label="Manage Announcements"
-                  onPress={() => handleNav('AdminAnnouncements')}
-                />
-              </>
-            )}
           </ScrollView>
 
           <View style={styles.footer}>

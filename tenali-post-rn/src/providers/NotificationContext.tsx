@@ -1,3 +1,4 @@
+import { adminNotices } from '../shared/AdminControls';
 import React, { createContext, useContext, useState } from 'react';
 import { Announcement } from '../models';
 import { AnnouncementService } from '../services/announcementService';
@@ -78,6 +79,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
       return true;
     } catch (e: any) {
       setErrorMessage(e?.message ?? String(e));
+      adminNotices.show(e?.message ?? 'This change was not saved.', 'error');
       return false;
     }
   };
