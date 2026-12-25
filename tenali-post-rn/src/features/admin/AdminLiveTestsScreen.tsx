@@ -12,7 +12,7 @@ import { Alert, TouchableOpacity } from '../../shared/AdminControls';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import { AppColors, AppStyles } from '../../core/theme';
 import { DataSync } from '../../core/utils/dataSync';
 import { TenaliTopAppBar } from '../../shared/TenaliTopAppBar';
@@ -624,7 +624,7 @@ export const AdminLiveTestsScreen: React.FC = () => {
                     title,
                     description,
                     testDate: new Date().toISOString(),
-                    status: 'published',
+                    status: 'draft',
                     folderId: currentFolderId,
                     mediumCode: selectedMediumCode,
                     shuffleQuestions,
@@ -875,7 +875,7 @@ export const AdminLiveTestsScreen: React.FC = () => {
                   onPress={() => LiveTestExporter.shareOrPrintPdf(activeTest, submissions)}
                 >
                   <Text style={{ color: '#fff', fontWeight: '600', fontSize: 12 }}>
-                    Export PDF
+                    Download PDF
                   </Text>
                 </TouchableOpacity>
               </View>

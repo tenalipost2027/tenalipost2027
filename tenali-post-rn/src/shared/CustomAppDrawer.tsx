@@ -109,6 +109,8 @@ export const CustomAppDrawer: React.FC<Props> = ({
               onPress={() => handleNav('Profile')}
             />
 
+            <DrawerItem icon="shield-checkmark-outline" label="Privacy Policy" onPress={() => handleNav('Privacy')} />
+            <DrawerItem icon="trash-outline" label="Delete account" onPress={() => handleNav('DeleteAccount')} />
           </ScrollView>
 
           <View style={styles.footer}>
@@ -116,7 +118,7 @@ export const CustomAppDrawer: React.FC<Props> = ({
               <Ionicons name="log-out-outline" size={20} color={AppColors.secondaryMaroon} />
               <Text style={styles.logoutText}>Sign Out</Text>
             </TouchableOpacity>
-            <Text style={styles.versionText}>{AppConstants.appName} v1.0.0 (RN)</Text>
+            <Text style={styles.versionText}>{AppConstants.appName} v1.0.1</Text>
           </View>
         </SafeAreaView>
         <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />

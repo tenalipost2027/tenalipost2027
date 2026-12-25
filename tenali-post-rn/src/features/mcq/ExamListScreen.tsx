@@ -57,9 +57,9 @@ export const ExamListScreen: React.FC = () => {
         onRefresh={loadExams}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text style={styles.title}>Select Exam Cadre</Text>
+            <Text style={styles.title}>Practice subjects</Text>
             <Text style={styles.subtitle}>
-              Choose your India Post departmental exam to practice chapter-wise MCQs.
+              Open a subject folder, choose a chapter and select your medium.
             </Text>
           </View>
         }
@@ -69,7 +69,7 @@ export const ExamListScreen: React.FC = () => {
             onPress={() => handleOpenExam(item)}
           >
             <View style={styles.badge}>
-              <Text style={styles.badgeText}>{item.code}</Text>
+              <Ionicons name="folder" size={26} color={AppColors.goldGradientEnd} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.examTitle}>{item.title}</Text>
@@ -85,7 +85,7 @@ export const ExamListScreen: React.FC = () => {
           <View style={[AppStyles.card, { padding: 24, alignItems: 'center' }]}>
             <Ionicons name="school-outline" size={36} color={AppColors.textMuted} />
             <Text style={[styles.subtitle, { marginTop: 8, textAlign: 'center' }]}>
-              No exams or topics published yet. Content added by Admin will appear here.
+              No subject folders yet. Folders created by Admin will appear here.
             </Text>
           </View>
         }

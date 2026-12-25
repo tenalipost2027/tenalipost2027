@@ -6,6 +6,7 @@ import {
   userProfileFromJson,
 } from '../models';
 import { SupabaseService } from './supabaseService';
+import { PushService } from './pushService';
 
 const GOOGLE_SESSION_KEY = '@tenali_google_session_v1';
 
@@ -249,6 +250,7 @@ class AuthServiceClass {
   }
 
   async signOut(): Promise<void> {
+    await PushService.unregister().catch(() => {});
     const client = SupabaseService.client;
     if (client && !this._isLocalSession && !this._isGoogleSession) {
       try {

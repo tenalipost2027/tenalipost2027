@@ -4,7 +4,6 @@ import {
   Animated,
   Easing,
   Image,
-  Platform,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -87,15 +86,6 @@ export const SplashScreen: React.FC = () => {
       const authed = AuthService.isAuthenticated;
       const needsCompletion = authed && !isProfileComplete(AuthService.currentUser);
       if (authed) {
-        if (
-          Platform.OS === 'web' &&
-          typeof window !== 'undefined' &&
-          (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
-          (AuthService.isAdmin || AuthService.isAuthorizedAdminEmail(AuthService.currentUser?.email))
-        ) {
-          window.location.replace('/admin.html');
-          return;
-        }
         if (needsCompletion) {
           navigation.reset({ index: 0, routes: [{ name: 'ProfileCompletion' }] });
         } else {

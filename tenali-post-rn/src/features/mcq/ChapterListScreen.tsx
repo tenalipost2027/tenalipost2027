@@ -86,7 +86,7 @@ export const ChapterListScreen: React.FC = () => {
     let active = true;
     Promise.all(
       chapters.map(async (ch) => {
-        const sets = await getQuestionSetsForChapter(ch.id, false);
+        const sets = await getQuestionSetsForChapter(ch.id, true);
         return [ch.id, sets] as const;
       })
     ).then((entries) => {

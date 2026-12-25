@@ -7,7 +7,8 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "channel": "development"
+      "channel": "development",
+      "node": "22.16.0"
     },
     "preview": {
       "distribution": "internal",
@@ -20,7 +21,8 @@
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_LZmack_crPQHbjiU7NxZbw_oOdmoSCJ",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "763403958261-sr5fkliech5hooa8g8mu2i8ogvc7u0ho.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "763403958261-7c0r37sg128057to5ip8jed9lkto35mu.apps.googleusercontent.com"
-      }
+      },
+      "node": "22.16.0"
     },
     "production": {
       "channel": "production",
@@ -32,7 +34,8 @@
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_LZmack_crPQHbjiU7NxZbw_oOdmoSCJ",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "763403958261-sr5fkliech5hooa8g8mu2i8ogvc7u0ho.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "763403958261-7c0r37sg128057to5ip8jed9lkto35mu.apps.googleusercontent.com"
-      }
+      },
+      "node": "22.16.0"
     }
   },
   "submit": {

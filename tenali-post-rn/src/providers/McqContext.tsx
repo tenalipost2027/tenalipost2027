@@ -75,7 +75,7 @@ export const McqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsLoading(true);
     setErrorMessage(null);
     try {
-      const list = await DataService.getExams();
+      const list = await DataService.getMcqFolders();
       setExams(list);
     } catch (e: any) {
       setErrorMessage(e?.message ?? String(e));

@@ -23,6 +23,7 @@ import { LogoHeader } from '../../shared/LogoHeader';
 import { useAuth } from '../../providers/AuthContext';
 import { isProfileComplete } from '../../models';
 import { AuthService } from '../../services/authService';
+import { AdminSignInLayout } from './AdminSignInLayout';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -39,7 +40,7 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
 
   const [isSignUp, setIsSignUp] = useState(false);
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState(adminPortal ? AppConstants.authorizedAdminEmail : '');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -107,7 +108,6 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
     androidClientId: AppConstants.googleAndroidClientId || 'unconfigured-android-client-id',
     iosClientId: AppConstants.googleIosClientId || 'unconfigured-ios-client-id',
     scopes: ['openid', 'profile', 'email'],
-    loginHint: adminPortal ? AppConstants.authorizedAdminEmail : undefined,
     selectAccount: true,
     extraParams: nonce ? { nonce: nonce.hash } : undefined,
   });
@@ -164,15 +164,6 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
   const navigateAfterAuth = () => {
     if (adminPortal) return;
     const current = AuthService.currentUser;
-    if (
-      Platform.OS === 'web' &&
-      typeof window !== 'undefined' &&
-      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
-      (AuthService.isAdmin || AuthService.isAuthorizedAdminEmail(current?.email))
-    ) {
-      window.location.replace('/admin.html');
-      return;
-    }
     if (current && !isProfileComplete(current)) {
       navigation.reset({ index: 0, routes: [{ name: 'ProfileCompletion' }] });
     } else {
@@ -196,7 +187,7 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
       adminPortal &&
       email.trim().toLowerCase() !== AppConstants.authorizedAdminEmail.toLowerCase()
     ) {
-      setLocalError(`Admin Panel sign-in is restricted to ${AppConstants.authorizedAdminEmail}.`);
+      setLocalError('This account is not authorised for administration.');
       return;
     }
     if (password.length < 6) {
@@ -225,24 +216,8 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
   const googleUnavailable = adminPortal ? 'Use your administrator email and password.' : 'Google sign-in is unavailable. Use your email and password or register with email.';
   const displayedError = localError || (/provider .*is not enabled/i.test(errorMessage ?? '') ? googleUnavailable : errorMessage);
 
-  return (
-    <SafeAreaView style={AppStyles.screenContainer}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ flex: 1 }}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scroll}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.heroCard}>
-            <LogoHeader size={72} showText darkText />
-            <Text style={styles.heroSubtitle}>
-              {adminPortal ? 'Administrator sign-in' : 'Free Postal LDCE Preparation App'}
-            </Text>
-          </View>
-
-          <View style={[AppStyles.card, styles.formCard]}>
+  const form = (
+          <View style={[AppStyles.card, styles.formCard, adminPortal && { padding: 0, borderWidth: 0, shadowOpacity: 0, elevation: 0, backgroundColor: 'transparent' }]}>
             {!adminPortal && <View style={styles.tabRow}>
               <TouchableOpacity
                 style={[styles.tabBtn, !isSignUp && styles.tabBtnActive]}
@@ -292,18 +267,19 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
 
             <View style={styles.field}>
               <Text style={styles.label}>
-                {adminPortal ? 'Authorized Admin Email' : 'Email Address'}
+                {adminPortal ? 'Admin email' : 'Email Address'}
               </Text>
               <TextInput
                 style={[
                   AppStyles.input,
-                  adminPortal && { backgroundColor: '#F3F4F6', color: AppColors.textPrimary },
+                  adminPortal && { backgroundColor: '#FFFFFF' },
                 ]}
                 placeholder="Enter your email"
                 placeholderTextColor={AppColors.textMuted}
                 keyboardType="email-address"
                 autoCapitalize="none"
-                editable={!adminPortal}
+                autoComplete="email"
+                accessibilityLabel={adminPortal ? 'Admin email' : 'Email address'}
                 value={email}
                 onChangeText={setEmail}
               />
@@ -317,12 +293,17 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
                   placeholder="Enter password"
                   placeholderTextColor={AppColors.textMuted}
                   secureTextEntry={!showPassword}
+                  autoComplete="current-password"
+                  accessibilityLabel="Password"
+                  onSubmitEditing={handleSubmit}
                   value={password}
                   onChangeText={setPassword}
                 />
                 <TouchableOpacity
                   onPress={() => setShowPassword((s) => !s)}
-                  style={styles.eyeBtn}
+                  style={[styles.eyeBtn, { minWidth: 44, minHeight: 44, justifyContent: 'center' }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
                 >
                   <Ionicons
                     name={showPassword ? 'eye-off-outline' : 'eye-outline'}
@@ -399,13 +380,35 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
                 />
               )}
               <Text style={styles.googleBtnText}>
-                {adminPortal
-                  ? `Continue with Google (${AppConstants.authorizedAdminEmail})`
-                  : 'Continue with Google'}
+                Continue with Google
               </Text>
             </TouchableOpacity>
             </>}
           </View>
+  );
+
+  if (adminPortal && Platform.OS === 'web') return <AdminSignInLayout>{form}</AdminSignInLayout>;
+
+  return (
+    <SafeAreaView style={AppStyles.screenContainer}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1 }}
+      >
+        <ScrollView
+          style={{ flex: 1, minHeight: 0 }}
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.heroCard}>
+            <LogoHeader size={72} showText darkText />
+            <Text style={styles.heroSubtitle}>
+              {adminPortal ? 'Administrator sign-in' : 'Free Postal LDCE Preparation App'}
+            </Text>
+          </View>
+
+          {form}
+          <TouchableOpacity accessibilityRole="link" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }} onPress={() => navigation.navigate('Privacy')}><Text style={{ color: AppColors.textSecondary }}>Privacy Policy</Text></TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -454,7 +457,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    height: 46,
+    minHeight: 46,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderRadius: 12,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
@@ -465,6 +470,8 @@ const styles = StyleSheet.create({
     height: 20,
   },
   googleBtnText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: 14,
     fontWeight: '600',
     color: AppColors.textPrimary,

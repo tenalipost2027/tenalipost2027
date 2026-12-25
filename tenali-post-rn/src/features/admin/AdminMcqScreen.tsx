@@ -11,10 +11,11 @@ import {
 import { Alert, TouchableOpacity } from '../../shared/AdminControls';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import { AppColors, AppStyles } from '../../core/theme';
 import { TenaliTopAppBar } from '../../shared/TenaliTopAppBar';
 import { AdminSectionHeader, StatusBadge } from '../../core/widgets/AdminUi';
+import { LmsAdminService } from '../../services/lmsAdminService';
 import { useLmsAdmin } from '../../providers/LmsAdminContext';
 import { McqImportParser } from '../../core/utils/mcqImportParser';
 import { LmsMcqQuestion, McqChapter, McqQuestionSet, McqTopic } from '../../models/lms';
@@ -66,7 +67,7 @@ export const AdminMcqScreen: React.FC = () => {
   const [chapters, setChapters] = useState<McqChapter[]>([]);
   const [selectedChapter, setSelectedChapter] = useState<McqChapter | null>(null);
   const [chapterSets, setChapterSets] = useState<McqQuestionSet[]>([]);
-  const [selectedMediumId, setSelectedMediumId] = useState<string>('med-en');
+  const [selectedMediumId, setSelectedMediumId] = useState<string>('');
   const [questions, setQuestions] = useState<LmsMcqQuestion[]>([]);
   const [currentSetId, setCurrentSetId] = useState<string | null>(null);
 
@@ -149,8 +150,8 @@ export const AdminMcqScreen: React.FC = () => {
     setSelectedChapter(ch);
     const sets = await getQuestionSetsForChapter(ch.id);
     setChapterSets(sets);
-    const targetMedId = medId ?? sets[0]?.mediumId ?? selectedMediumId;
-    if (targetMedId) setSelectedMediumId(targetMedId);
+    const targetMedId = medId ?? sets[0]?.mediumId ?? '';
+    setSelectedMediumId(targetMedId);
     const match = sets.find((s) => s.mediumId === targetMedId) ?? sets[0];
     if (match) {
       setSelectedMediumId(match.mediumId);
@@ -159,6 +160,8 @@ export const AdminMcqScreen: React.FC = () => {
     } else {
       setCurrentSetId(null);
       setQuestions([]);
+      setLangModal(true);
+      setLangModal(true);
     }
   };
 
@@ -185,7 +188,7 @@ export const AdminMcqScreen: React.FC = () => {
       await createChapter({
         topicId: currentFolderId,
         title: chapterTitle.trim(),
-        isPublished: true,
+        isPublished: false,
       });
     }
     setChapters(await getChapters(currentFolderId));
@@ -209,6 +212,7 @@ export const AdminMcqScreen: React.FC = () => {
       Alert.alert('Select Chapter', 'Open a folder and select a chapter first.');
       return;
     }
+    if (!currentSetId || !selectedMediumId) { Alert.alert('Choose medium first', 'Add or select a medium before entering questions.'); setLangModal(true); return; }
     const med = mediums.find((m) => m.id === selectedMediumId);
     const langCode = med?.code || 'en';
     const parsed = McqImportParser.parseAndValidateJson(rawJson, langCode);
@@ -239,6 +243,7 @@ export const AdminMcqScreen: React.FC = () => {
   };
 
   const handleBulkImport = async () => {
+    if (!currentSetId || !selectedMediumId) { Alert.alert('Choose medium first', 'Select a medium before uploading questions.'); setLangModal(true); return; }
     if (!currentFolderId || !selectedChapter) {
       Alert.alert('Select Chapter', 'Please open a folder and select a chapter first.');
       return;
@@ -255,6 +260,7 @@ export const AdminMcqScreen: React.FC = () => {
       });
       if (res.canceled || !res.assets?.length) return;
       const file = res.assets[0];
+      if ((file.size ?? 0) > 10 * 1024 * 1024) { Alert.alert('File too large', 'Choose an import file smaller than 10 MB.'); return; }
       const name = file.name || 'import.json';
       const lower = name.toLowerCase();
       const med = mediums.find((m) => m.id === selectedMediumId);
@@ -262,10 +268,10 @@ export const AdminMcqScreen: React.FC = () => {
 
       let parsed;
       if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
-        const b64 = await FileSystem.readAsStringAsync(file.uri, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-        parsed = McqImportParser.parseAndValidateExcel(b64, langCode);
+        const bytes = Platform.OS === 'web'
+          ? new Uint8Array(await (await fetch(file.uri)).arrayBuffer())
+          : await FileSystem.readAsStringAsync(file.uri, { encoding: FileSystem.EncodingType.Base64 });
+        parsed = McqImportParser.parseAndValidateExcel(bytes, langCode);
       } else {
         const text = await readPickedTextFile(file.uri);
         parsed = lower.endsWith('.json') || text.trim().startsWith('[') || text.trim().startsWith('{')
@@ -316,6 +322,7 @@ export const AdminMcqScreen: React.FC = () => {
   };
 
   const handleAddQuestion = async () => {
+    if (!currentSetId || !selectedMediumId) { Alert.alert('Choose medium first', 'Select a medium before adding questions.'); setLangModal(true); return; }
     if (!selectedChapter || !qText.trim() || !optA.trim() || !optB.trim()) {
       Alert.alert('Validation', 'Please fill question text and options.');
       return;
@@ -364,9 +371,10 @@ export const AdminMcqScreen: React.FC = () => {
       language: med?.code || 'en',
       difficulty: 'medium',
       displayOrder: questions.length + 1,
-      status: 'published',
+      status: 'draft',
     });
     setQuestions(await getQuestionsForSet(setId));
+    setChapterSets(await getQuestionSetsForChapter(selectedChapter.id));
     setQText('');
     setOptA('');
     setOptB('');
@@ -571,7 +579,7 @@ export const AdminMcqScreen: React.FC = () => {
 
         {selectedChapter && (
           <>
-            <AdminSectionHeader title={`Mediums (Languages) in "${selectedChapter.title}"`} />
+            <AdminSectionHeader title={`1. Choose medium for "${selectedChapter.title}"`} />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.medRow}>
               {chapterSets.map((set) => {
                 const m = mediums.find((med) => med.id === set.mediumId);
@@ -607,15 +615,18 @@ export const AdminMcqScreen: React.FC = () => {
 
             <View style={styles.actionRow}>
               <TouchableOpacity
-                style={[AppStyles.navyButton, { flex: 1 }]}
+                style={[AppStyles.navyButton, { flex: 1, opacity: currentSetId ? 1 : 0.5 }]}
+                disabled={!currentSetId}
                 onPress={() => setAddQModal(true)}
               >
                 <Ionicons name="add" size={18} color="#fff" />
                 <Text style={styles.btnText}>Add Question</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[AppStyles.primaryButton, { flex: 1 }]}
+                style={[AppStyles.primaryButton, { flex: 1, opacity: currentSetId ? 1 : 0.5 }]}
+                disabled={!currentSetId}
                 onPress={() => {
+                  if (!currentSetId) { setLangModal(true); return; }
                   setJsonText('');
                   setJsonModal(true);
                 }}
@@ -626,7 +637,8 @@ export const AdminMcqScreen: React.FC = () => {
             </View>
 
             <TouchableOpacity
-              style={[AppStyles.outlinedButton, { marginTop: 8 }]}
+              style={[AppStyles.outlinedButton, { marginTop: 8, opacity: currentSetId ? 1 : 0.5 }]}
+              disabled={!currentSetId}
               onPress={handleBulkImport}
             >
               <Ionicons name="cloud-upload-outline" size={18} color={AppColors.primaryNavy} />
@@ -638,11 +650,13 @@ export const AdminMcqScreen: React.FC = () => {
             <TouchableOpacity
               style={[
                 selectedChapter.isPublished ? AppStyles.outlinedButton : AppStyles.navyButton,
-                { marginTop: 8 },
+                { marginTop: 8, opacity: chapterSets.some(s => s.questionCount > 0) || questions.length > 0 ? 1 : 0.5 },
               ]}
+              disabled={!chapterSets.some(s => s.questionCount > 0) && questions.length === 0}
               onPress={async () => {
-                const updated = { ...selectedChapter, isPublished: !selectedChapter.isPublished };
-                await updateChapter(updated);
+                if (!chapterSets.some(s => s.questionCount > 0) && questions.length === 0) { Alert.alert('Add questions first', 'Choose a medium, add or upload questions, review them, then publish.'); return; }
+                const updated = { ...selectedChapter, isPublished: true };
+                await LmsAdminService.publishChapterContent(updated.id);
                 if (currentFolderId) setChapters(await getChapters(currentFolderId));
                 setSelectedChapter(updated);
               }}
@@ -660,11 +674,19 @@ export const AdminMcqScreen: React.FC = () => {
                 }
               >
                 {selectedChapter.isPublished
-                  ? 'Published (Tap to Move to Draft)'
+                  ? 'Publish reviewed changes'
                   : 'Publish Chapter for Students'}
               </Text>
             </TouchableOpacity>
 
+            {!chapterSets.some(s => s.questionCount > 0) && questions.length === 0 && <Text style={styles.emptyHint}>2. Add questions in a medium, review the answers, then publish for students.</Text>}
+
+            {selectedChapter.isPublished && <TouchableOpacity style={[AppStyles.outlinedButton, { marginTop: 8 }]} onPress={async () => {
+              const draft = { ...selectedChapter, isPublished: false };
+              await updateChapter(draft);
+              setSelectedChapter(draft);
+              if (currentFolderId) setChapters(await getChapters(currentFolderId));
+            }}><Text style={AppStyles.outlinedButtonText}>Move chapter to draft</Text></TouchableOpacity>}
             <View style={{ gap: 10, marginTop: 12 }}>
               {questions.map((q, idx) => {
                 const ans = (q.correctOption || 'A').toUpperCase();
@@ -688,6 +710,7 @@ export const AdminMcqScreen: React.FC = () => {
                           onPress={async () => {
                             await deleteMcqQuestion(q.id, q.questionSetId);
                             if (currentSetId) setQuestions(await getQuestionsForSet(currentSetId));
+                            setChapterSets(await getQuestionSetsForChapter(selectedChapter.id));
                           }}
                         >
                           <Ionicons name="trash-outline" size={18} color={AppColors.errorRed} />
@@ -888,7 +911,7 @@ export const AdminMcqScreen: React.FC = () => {
                 onPress={async () => {
                   if (selectedChapter) {
                     const updated = { ...selectedChapter, isPublished: true };
-                    await updateChapter(updated);
+                    await LmsAdminService.publishChapterContent(updated.id);
                     if (currentFolderId) setChapters(await getChapters(currentFolderId));
                     setSelectedChapter(updated);
                   }

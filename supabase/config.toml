@@ -1,0 +1,6 @@
+project_id = "tenali-post"
+
+[functions.dispatch-announcements]
+# The function verifies the bearer user with Supabase getUser(), then is_admin().
+# Legacy-secret-only gateway verification does not support all signing-key types.
+verify_jwt = false

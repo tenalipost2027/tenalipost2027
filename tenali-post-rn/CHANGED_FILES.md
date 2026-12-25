@@ -1,0 +1,74 @@
+# Current release worktree files
+
+Paths are relative to the Git root. This includes the existing uncommitted work retained during this audit.
+
+The staged .env.local deletion removes it from Git tracking; the local file remains on disk.
+
+- `.github/workflows/eas-update.yml`
+- `.gitignore`
+- `supabase/config.toml`
+- `supabase/functions/dispatch-announcements/index.ts`
+- `supabase/migrations/20261224_account_deletion.sql`
+- `supabase/migrations/20261224_admin_mfa_checks.sql`
+- `supabase/migrations/20261224_admin_mfa.sql`
+- `supabase/migrations/20261224_content_notifications.sql`
+- `supabase/migrations/20261224_release_checks.sql`
+- `supabase/migrations/20261224_remove_admin_mfa.sql`
+- `supabase/migrations/20261225_mcq_publish_hardening.sql`
+- `tenali-post-rn/.env.example`
+- `tenali-post-rn/.env.local`
+- `tenali-post-rn/admin/ADMIN_SECURITY.md`
+- `tenali-post-rn/admin/AdminApp.tsx`
+- `tenali-post-rn/admin/exclude-preview.cjs`
+- `tenali-post-rn/admin/public/delete-account.html`
+- `tenali-post-rn/admin/public/index.html`
+- `tenali-post-rn/admin/public/privacy.html`
+- `tenali-post-rn/ANDROID_TESTING.md`
+- `tenali-post-rn/app.json`
+- `tenali-post-rn/App.tsx`
+- `tenali-post-rn/babel.config.js`
+- `tenali-post-rn/CHANGED_FILES.md`
+- `tenali-post-rn/eas.json`
+- `tenali-post-rn/HANDOFF_STATUS.md`
+- `tenali-post-rn/metro.config.js`
+- `tenali-post-rn/package-lock.json`
+- `tenali-post-rn/package.json`
+- `tenali-post-rn/PLAY_RELEASE_CHECKLIST.md`
+- `tenali-post-rn/public/admin.html`
+- `tenali-post-rn/public/delete-account.html`
+- `tenali-post-rn/public/privacy.html`
+- `tenali-post-rn/scripts/export-legal.cjs`
+- `tenali-post-rn/scripts/patch-expo-tar.cjs`
+- `tenali-post-rn/scripts/patch-metro-image-size.cjs`
+- `tenali-post-rn/scripts/serve-preview.cjs`
+- `tenali-post-rn/scripts/verify-admin-sync.cjs`
+- `tenali-post-rn/src/core/legalContent.json`
+- `tenali-post-rn/src/core/theme.ts`
+- `tenali-post-rn/src/core/utils/liveTestExporter.ts`
+- `tenali-post-rn/src/features/admin/AdminAnnouncementsScreen.tsx`
+- `tenali-post-rn/src/features/admin/AdminLiveTestsScreen.tsx`
+- `tenali-post-rn/src/features/admin/AdminMcqScreen.tsx`
+- `tenali-post-rn/src/features/admin/AdminOverview.tsx`
+- `tenali-post-rn/src/features/auth/AdminSignInLayout.tsx`
+- `tenali-post-rn/src/features/auth/LoginScreen.tsx`
+- `tenali-post-rn/src/features/mcq/ChapterListScreen.tsx`
+- `tenali-post-rn/src/features/mcq/ExamListScreen.tsx`
+- `tenali-post-rn/src/features/navigation/MainNavScreen.tsx`
+- `tenali-post-rn/src/features/notes/ProtectedPdfViewerScreen.tsx`
+- `tenali-post-rn/src/features/notifications/NotificationsScreen.tsx`
+- `tenali-post-rn/src/features/profile/DeleteAccountScreen.tsx`
+- `tenali-post-rn/src/features/profile/PrivacyScreen.tsx`
+- `tenali-post-rn/src/features/profile/ProfileScreen.tsx`
+- `tenali-post-rn/src/features/splash/SplashScreen.tsx`
+- `tenali-post-rn/src/features/videos/VideosScreen.tsx`
+- `tenali-post-rn/src/providers/McqContext.tsx`
+- `tenali-post-rn/src/providers/NotificationContext.tsx`
+- `tenali-post-rn/src/services/announcementService.ts`
+- `tenali-post-rn/src/services/authService.ts`
+- `tenali-post-rn/src/services/dataService.ts`
+- `tenali-post-rn/src/services/lmsAdminService.ts`
+- `tenali-post-rn/src/services/pushService.ts`
+- `tenali-post-rn/src/services/pushService.web.ts`
+- `tenali-post-rn/src/shared/CustomAppDrawer.tsx`
+- `tenali-post-rn/src/shared/TenaliTopAppBar.tsx`
+- `tenali-post-rn/tsconfig.json`

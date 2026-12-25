@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,6 +10,7 @@ import { AdminProvider } from '../src/providers/AdminContext';
 import { useAuth } from '../src/providers/AuthContext';
 import { SupabaseService } from '../src/services/supabaseService';
 import { DesktopAdminContext } from '../src/shared/TenaliTopAppBar';
+import { AdminSignInLayout } from '../src/features/auth/AdminSignInLayout';
 import { LoginScreen } from '../src/features/auth/LoginScreen';
 import { adminNotices } from '../src/shared/AdminControls';
 import { VideoPlayerScreen } from '../src/features/videos/VideoPlayerScreen';
@@ -41,13 +43,7 @@ const pages = [
 ] as const;
 
 const Stack = createNativeStackNavigator();
-const AdminLogin = () => (
-  <View style={styles.center}>
-    <View style={{ width: '100%', maxWidth: 440, flex: 1 }}>
-      <LoginScreen adminPortal />
-    </View>
-  </View>
-);
+const AdminLogin = () => <LoginScreen adminPortal />;
 
 function Workspace() {
   const { signOut } = useAuth();
@@ -135,7 +131,7 @@ function Gate() {
   const { user, restoreSession, signOut } = useAuth();
   const [ready, setReady] = useState(false);
   const [verified, setVerified] = useState('');
-  const currentId = React.useRef<string>();
+  const currentId = React.useRef<string | undefined>(undefined);
   currentId.current = user?.id;
   const [error, setError] = useState('');
   useEffect(() => {
@@ -156,8 +152,9 @@ function Gate() {
       await restoreSession();
       if (live) setReady(true);
     }
-    start().catch(() => { if (live) setError('Unable to connect to authentication.'); });
-    return () => { live = false; unsubscribe?.(); };
+    const deadline = setTimeout(() => { if (live) setError('Authentication is taking too long. Check your connection and retry.'); }, 20000);
+    start().catch(() => { if (live) setError('Unable to connect to authentication.'); }).finally(() => clearTimeout(deadline));
+    return () => { live = false; clearTimeout(deadline); unsubscribe?.(); };
   }, []);
 
   useEffect(() => {
@@ -167,29 +164,32 @@ function Gate() {
     const check = async () => {
       const { data, error: authError } = await client.auth.getUser();
       if (authError || data.user?.id !== user.id) throw new Error();
-      const { data: permitted, error: roleError } = await client.rpc('is_admin');
-      if (roleError) throw roleError;
-      if (!live) return;
-      if (permitted === true) setVerified(user.id);
-      else setError(`Only tenalipost2027@gmail.com has administrator access (currently signed in as ${user.email || 'unknown'}).`);
+      const { data: allowed, error: roleError } = await client.rpc('is_admin');
+      if (roleError || allowed !== true) throw new Error('denied');
+      if (live) { setError(''); setVerified(user.id); }
     };
-    check().catch(() => { if (live) setError('Could not verify administrator access.'); });
-    return () => { live = false; };
+    const verify = () => check().catch(() => { if (live) { setVerified(''); setError('Administrator access could not be verified. Sign in with an authorised account or retry.'); } });
+    void verify();
+    const interval = setInterval(verify, 60000);
+    window.addEventListener('focus', verify);
+    return () => { live = false; clearInterval(interval); window.removeEventListener('focus', verify); };
   }, [ready, user?.id]);
 
   if (error) return <View style={styles.center}>
     <Text style={{ fontSize: 18, fontWeight: '600', textAlign: 'center', maxWidth: 420 }}>{error}</Text>
     <TouchableOpacity style={styles.action} onPress={() => window.location.reload()}><Text style={styles.label}>Retry</Text></TouchableOpacity>
-    {user && <TouchableOpacity style={styles.action} onPress={signOut}><Text style={styles.label}>Sign out & use tenalipost2027@gmail.com</Text></TouchableOpacity>}
+    {user && <TouchableOpacity style={styles.action} onPress={signOut}><Text style={styles.label}>Sign out</Text></TouchableOpacity>}
   </View>;
   if (ready && !user) return <NavigationContainer><Stack.Navigator screenOptions={{ headerShown: false }}>
     <Stack.Screen name="AdminLogin" component={AdminLogin} />
   </Stack.Navigator></NavigationContainer>;
-  if (!user || verified !== user.id) return <View style={styles.center}><ActivityIndicator /><Text>Checking access…</Text></View>;
+  if (!user || verified !== user.id) return <AdminSignInLayout title="Opening administration" description="Checking your session and administrator access."><p role="status">Connecting securely…</p></AdminSignInLayout>;
   return <AdminProvider><Workspace /></AdminProvider>;
 }
 
 export default function AdminApp() {
+  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
+  if (!fontsLoaded && !fontError) return <AdminSignInLayout title="Opening administration" description="Preparing your workspace."><p role="status">Loading…</p></AdminSignInLayout>;
   return <SafeAreaProvider><AppProviders><Gate /></AppProviders></SafeAreaProvider>;
 }
 

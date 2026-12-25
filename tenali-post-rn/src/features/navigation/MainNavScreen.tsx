@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import { PushService } from '../../services/pushService';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppColors } from '../../core/theme';
 import { DataSync } from '../../core/utils/dataSync';
@@ -18,6 +20,13 @@ import { VideosScreen } from '../videos/VideosScreen';
 type TabKey = 'HomeTab' | 'McqTab' | 'LiveTestsTab' | 'NotesTab' | 'VideosTab';
 
 export const MainNavScreen: React.FC = () => {
+  const navigation = useNavigation<any>();
+  useEffect(() => {
+    let disposed = false;
+    let cleanup: (() => void) | undefined;
+    void PushService.listen(() => { if (!disposed) navigation.navigate('Notifications'); }).then(fn => { if (disposed) fn(); else cleanup = fn; }).catch(() => {});
+    return () => { disposed = true; cleanup?.(); };
+  }, []);
   const [activeTab, setActiveTab] = useState<TabKey>('HomeTab');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { liveTests, loadLiveTests } = useLiveTest();

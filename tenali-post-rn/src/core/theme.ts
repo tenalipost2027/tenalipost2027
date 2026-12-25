@@ -1,11 +1,13 @@
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
+
+const font = (name: string) => Platform.OS === 'web' ? `${name}, system-ui, sans-serif` : name;
 
 export const AppFonts = {
-  regular: 'Inter_400Regular',
-  medium: 'Inter_500Medium',
-  semiBold: 'Inter_600SemiBold',
-  bold: 'Inter_700Bold',
-  extraBold: 'Inter_700Bold',
+  regular: font('Inter_400Regular'),
+  medium: font('Inter_500Medium'),
+  semiBold: font('Inter_600SemiBold'),
+  bold: font('Inter_700Bold'),
+  extraBold: font('Inter_700Bold'),
 } as const;
 
 export const AppColors = {

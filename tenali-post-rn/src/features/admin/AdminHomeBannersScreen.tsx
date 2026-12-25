@@ -269,7 +269,7 @@ export const AdminHomeBannersScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.scroll}>
         <AdminSectionHeader
           title="Upload Carousel Poster"
-          subtitle="Appears below Mission 2027 on the student home screen. Use a wide poster (1600 × 700 px)."
+          subtitle="Appears in the student Home carousel in display-order. Two built-in slides (Mission 2027 and the personalized welcome slide) always remain available; uploaded posters can be toggled or deleted below. Use a wide poster (1600 × 700 px)."
         />
 
         <View style={[AppStyles.card, styles.formCard]}>

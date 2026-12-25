@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   StyleSheet,
   Text,
@@ -12,11 +13,16 @@ import { AppColors, AppStyles } from '../../core/theme';
 import { TenaliTopAppBar } from '../../shared/TenaliTopAppBar';
 import { useNotifications } from '../../providers/NotificationContext';
 import { useAuth } from '../../providers/AuthContext';
+import { PushService } from '../../services/pushService';
 
 export const NotificationsScreen: React.FC = () => {
   const { user, isAdmin } = useAuth();
+  const [notice, setNotice] = useState('');
+  const [enabling, setEnabling] = useState(false);
   const {
     announcements,
+    errorMessage,
+    dismissNotifications,
     isLoading,
     unreadCount,
     loadAnnouncements,
@@ -27,6 +33,10 @@ export const NotificationsScreen: React.FC = () => {
   useEffect(() => {
     loadAnnouncements(user?.id, isAdmin);
   }, [user?.id, isAdmin]);
+
+  const dismiss = async (ids: string[]) => {
+    try { await dismissNotifications(ids); } catch (e: any) { setNotice(e.message); }
+  };
 
   return (
     <View style={AppStyles.screenContainer}>
@@ -45,6 +55,10 @@ export const NotificationsScreen: React.FC = () => {
         }
       />
 
+      {errorMessage && <Text accessibilityRole="alert" style={{ padding: 16, color: AppColors.errorRed }}>{errorMessage}</Text>}
+      <TouchableOpacity accessibilityRole="button" disabled={enabling} style={{ minHeight: 44, padding: 14 }} onPress={async () => { setEnabling(true); try { setNotice(await PushService.register(true)); } catch { setNotice('Could not enable device notifications. Please check your connection.'); } finally { setEnabling(false); } }}><Text style={{ color: AppColors.primaryNavy }}>{enabling ? 'Checking notification permission…' : 'Enable device notifications'}</Text></TouchableOpacity>
+      {notice && <Text accessibilityRole="alert" style={{ paddingHorizontal: 16, paddingBottom: 12 }}>{notice}</Text>}
+      {announcements.length > 0 && <TouchableOpacity accessibilityRole="button" style={{ minHeight: 44, padding: 14, alignSelf: 'flex-end' }} onPress={() => dismiss(announcements.map(a => a.id))}><Text style={{ color: AppColors.primaryNavy }}>Clear my notifications</Text></TouchableOpacity>}
       {isLoading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={AppColors.primaryNavy} />
@@ -52,6 +66,8 @@ export const NotificationsScreen: React.FC = () => {
       ) : (
         <FlatList
           data={announcements}
+          refreshing={isLoading}
+          onRefresh={() => loadAnnouncements(user?.id, isAdmin)}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
@@ -84,6 +100,7 @@ export const NotificationsScreen: React.FC = () => {
                   </Text>
                 </View>
                 {!item.isRead && <View style={styles.dot} />}
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={'Remove notification: ' + item.title} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }} onPress={() => dismiss([item.id])}><Ionicons name="close" size={22} color={AppColors.textSecondary} /></TouchableOpacity>
               </View>
               <Text style={styles.message}>{item.message}</Text>
             </TouchableOpacity>

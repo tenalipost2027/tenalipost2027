@@ -61,7 +61,7 @@ export function AdminOverview() {
   return <ScrollView style={{ flex: 1, backgroundColor: '#F7F5F0' }} contentContainerStyle={s.page}>
     <View style={s.head}>
       <View style={{ flex: 1, minWidth: 200 }}><Text style={s.eyebrow}>TENALI POST · ADMINISTRATION</Text><Text style={s.title}>Welcome! What would you like to do?</Text><Text style={s.subtitle}>Manage learning materials for your students in one place.</Text></View>
-      <TouchableOpacity style={s.preview} accessibilityRole="link" onPress={() => Linking.openURL(window.location.origin)}><Ionicons name="phone-portrait-outline" size={20} color="#9E1B20" /><Text style={s.previewText}>View student app</Text><Ionicons name="open-outline" size={16} color="#9E1B20" /></TouchableOpacity>
+      <TouchableOpacity style={s.preview} accessibilityRole="link" onPress={() => Linking.openURL(window.location.origin + '/?view=student')}><Ionicons name="phone-portrait-outline" size={20} color="#9E1B20" /><Text style={s.previewText}>View student app</Text><Ionicons name="open-outline" size={16} color="#9E1B20" /></TouchableOpacity>
     </View>
 
     <View style={s.welcome}>

@@ -1,0 +1,64 @@
+{
+  "privacy": {
+    "title": "Privacy Policy",
+    "sections": [
+      [
+        "TENALI POST",
+        "TENALI POST provides free exam preparation, MCQ practice, study PDFs, video links and live tests. Privacy and support contact: tenalipost2027@gmail.com."
+      ],
+      [
+        "Independent learning service",
+        "TENALI POST is an independent exam-preparation service and is not an official India Post or government application. Practice questions, learning materials and app live tests are educational resources, not official examination results."
+      ],
+      [
+        "Information we use",
+        "We use your account ID, name, email, phone number and postal circle/location to provide your profile and learning services. We store test answers, results, practice records, streaks, bookmarks and announcement read/dismissal choices when you use those features. If you enable device notifications, we store a push token linked to your account. Postal circle/location is information you enter; the app does not request GPS location."
+      ],
+      [
+        "How information is used",
+        "We use information to authenticate you, provide learning content, calculate results, maintain progress, deliver announcements and support accounts. Administrators can view student profiles and learning results. The current app has no advertising or payment feature and does not sell personal information."
+      ],
+      [
+        "Service providers and external content",
+        "Supabase hosts authentication, database and files. Google supplies optional Google sign-in. Expo and Google Firebase Cloud Messaging deliver enabled Android notifications. YouTube processes information under its own policy when you open or play a linked video. External services may process technical information under their own privacy policies."
+      ],
+      [
+        "Security and storage",
+        "Authenticated access controls protect account data and administrator actions. Online requests use HTTPS to the hosted backend. The app may cache content and session information on your device. No system can guarantee absolute security; protect your device and sign out on shared devices."
+      ],
+      [
+        "Your choices",
+        "You can edit your profile, dismiss your own announcements, sign out, and control notification permission in Android settings. Turning off device notifications does not prevent you from reading announcements in the app. You can request access or correction by contacting support."
+      ],
+      [
+        "Account and data deletion",
+        "Use My Profile → Delete account inside the app, or follow the Account deletion page without installing the app. Account deletion removes the active account and associated profile, learning records and device tokens. Account-linked support or audit information is removed or anonymised. Provider security logs and backups may remain subject to the providers' normal retention and legal obligations; they are not available as an active app account."
+      ],
+      [
+        "Audience and changes",
+        "This service is intended for postal and competitive-exam candidates and is not designed for children. Contact support if a child's personal information was submitted. We will update this policy when practices change. Review it before using new features."
+      ]
+    ]
+  },
+  "deletion": {
+    "title": "Account deletion",
+    "sections": [
+      [
+        "Delete your TENALI POST account",
+        "Inside the app: open My Profile, choose Delete account, review what will be removed, type DELETE and confirm. This permanently removes your account and associated active data. This deletes your TENALI POST account only; it does not delete your Google account."
+      ],
+      [
+        "Request deletion without the app",
+        "Email tenalipost2027@gmail.com with subject TENALI POST account deletion. Send the request from your registered email address where possible. The operator will verify account ownership before fulfilling the request. Never send your password, Google token or verification code."
+      ],
+      [
+        "What is deleted",
+        "Your authentication account, profile, account-linked learning results and progress, notification read/dismissal choices and device push tokens are removed. Support and audit information linked to the account is removed or anonymised. Published teaching material is shared course content rather than a student's private learning record."
+      ],
+      [
+        "Backups and logs",
+        "Provider security logs and backups may be retained under normal provider retention or legal obligations. The deleted account is no longer available as an active app account. Contact tenalipost2027@gmail.com with questions about your request."
+      ]
+    ]
+  }
+}

@@ -18,6 +18,8 @@ import { SplashScreen } from './src/features/splash/SplashScreen';
 import { LoginScreen } from './src/features/auth/LoginScreen';
 import { ProfileCompletionScreen } from './src/features/profile/ProfileCompletionScreen';
 import { MainNavScreen } from './src/features/navigation/MainNavScreen';
+import { PrivacyScreen } from './src/features/profile/PrivacyScreen';
+import { DeleteAccountScreen } from './src/features/profile/DeleteAccountScreen';
 import { ProfileScreen } from './src/features/profile/ProfileScreen';
 import { NotificationsScreen } from './src/features/notifications/NotificationsScreen';
 import { ChapterListScreen } from './src/features/mcq/ChapterListScreen';
@@ -32,6 +34,7 @@ import { withAuthGuard } from './src/shared/AuthGuard';
 const GuardedProfileCompletion = withAuthGuard(ProfileCompletionScreen);
 const GuardedMainNav = withAuthGuard(MainNavScreen);
 const GuardedProfile = withAuthGuard(ProfileScreen);
+const GuardedDeleteAccount = withAuthGuard(DeleteAccountScreen);
 const GuardedNotifications = withAuthGuard(NotificationsScreen);
 const GuardedChapterList = withAuthGuard(ChapterListScreen);
 const GuardedMcqPractice = withAuthGuard(McqPracticeScreen);
@@ -206,6 +209,8 @@ export default function App() {
             <Stack.Screen name="ProfileCompletion" component={GuardedProfileCompletion} />
             <Stack.Screen name="MainNav" component={GuardedMainNav} />
             <Stack.Screen name="Profile" component={GuardedProfile} />
+            <Stack.Screen name="Privacy" component={PrivacyScreen} />
+            <Stack.Screen name="DeleteAccount" component={GuardedDeleteAccount} />
             <Stack.Screen name="Notifications" component={GuardedNotifications} />
             <Stack.Screen name="ChapterList" component={GuardedChapterList} />
             <Stack.Screen name="McqPractice" component={GuardedMcqPractice} />

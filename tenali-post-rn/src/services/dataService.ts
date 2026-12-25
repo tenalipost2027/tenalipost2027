@@ -53,6 +53,14 @@ class DataServiceClass {
     );
   }
 
+  async getMcqFolders(): Promise<Exam[]> {
+    const topics = await LmsAdminService.getTopics(true);
+    return topics.filter(t => !t.parentId && t.isActive).map(t => ({
+      id: t.id, title: t.name, subtitle: t.description || 'Open this subject to choose a chapter and medium.',
+      code: 'TOPIC', totalChapters: t.chapterCount, totalQuestions: t.questionCount, iconName: 'folder',
+    }));
+  }
+
   async getExams(): Promise<Exam[]> {
     let remoteExams: Exam[] = [];
     if (this._useRemoteSupabase && SupabaseService.client) {

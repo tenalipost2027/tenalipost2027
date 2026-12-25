@@ -103,6 +103,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   iconBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 4,
   },
   brandRow: {
@@ -136,8 +140,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   bellBtn: {
-    width: 38,
-    height: 38,
+    width: 44,
+    height: 44,
     borderRadius: 19,
     backgroundColor: AppColors.goldGradientStart,
     borderWidth: 1,

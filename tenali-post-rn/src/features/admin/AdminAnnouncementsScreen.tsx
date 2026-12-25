@@ -14,6 +14,7 @@ import { TenaliTopAppBar } from '../../shared/TenaliTopAppBar';
 import { AdminSectionHeader, StatusBadge } from '../../core/widgets/AdminUi';
 import { useNotifications } from '../../providers/NotificationContext';
 import { useAuth } from '../../providers/AuthContext';
+import { AnnouncementService } from '../../services/announcementService';
 
 export const AdminAnnouncementsScreen: React.FC = () => {
   const { user } = useAuth();
@@ -44,6 +45,10 @@ export const AdminAnnouncementsScreen: React.FC = () => {
         ListEmptyComponent={<Text style={{ padding: 20 }}>No notices yet. Choose “New notice” to write one.</Text>}
         ListHeaderComponent={
           <View>
+          <TouchableOpacity style={[AppStyles.outlinedButton, { marginBottom: 12 }]} onPress={async () => {
+            const accepted = await AnnouncementService.dispatchPendingNotifications();
+            Alert.alert('Phone notifications', accepted > 0 ? `${accepted} device notifications accepted for delivery.` : 'No new device notifications were accepted. Students can still read notices in the app. Devices must enable notifications and Firebase setup must be complete.');
+          }}><Text style={AppStyles.outlinedButtonText}>Send pending phone notifications</Text></TouchableOpacity>
           {errorMessage && <Text accessibilityRole="alert" style={{ color: AppColors.errorRed, padding: 12 }}>{errorMessage}</Text>}
           <AdminSectionHeader
             title="Student notices"

@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppConstants } from '../core/constants';
 import { DataSync } from '../core/utils/dataSync';
@@ -328,9 +328,9 @@ class LmsAdminServiceClass {
     return this._topics
       .filter((t) => !publishedOnly || t.isPublished)
       .map((t) => {
-        const chapters = this._chapters.filter((c) => c.topicId === t.id);
+        const chapters = this._chapters.filter((c) => c.topicId === t.id && (!publishedOnly || c.isPublished));
         const qCount = this._mcqQuestions.filter((q) =>
-          chapters.some((c) => c.id === q.chapterId)
+          chapters.some((c) => c.id === q.chapterId) && (!publishedOnly || q.status === 'published')
         ).length;
         return { ...t, chapterCount: chapters.length, questionCount: qCount };
       });
@@ -441,17 +441,7 @@ class LmsAdminServiceClass {
     if (changed) await this._persist();
 
     return this._chapters
-      .filter((c) => {
-        if (c.topicId !== topicId) return false;
-        if (!publishedOnly || c.isPublished) return true;
-        const hasPublishedQs = this._mcqQuestions.some(
-          (q) => q.chapterId === c.id && q.status === 'published'
-        );
-        const hasPublishedSets = this._questionSets.some(
-          (s) => s.chapterId === c.id && s.status === 'published'
-        );
-        return hasPublishedQs || hasPublishedSets;
-      })
+      .filter(c => c.topicId === topicId && (!publishedOnly || c.isPublished))
       .map((c) => {
         const qCount = this._mcqQuestions.filter((q) => q.chapterId === c.id).length;
         const pubSets = this._questionSets.filter(
@@ -476,7 +466,7 @@ class LmsAdminServiceClass {
       slug: SizeFormatter.slugify(params.title),
       description: params.description ?? '',
       displayOrder: params.displayOrder ?? 1,
-      isPublished: params.isPublished ?? true,
+      isPublished: false,
       questionCount: 0,
       publishedSetsCount: 0,
     };
@@ -488,7 +478,7 @@ class LmsAdminServiceClass {
       slug: chapter.slug,
       description: chapter.description || '',
       display_order: chapter.displayOrder,
-      is_published: chapter.isPublished,
+      is_published: false,
     });
     const updatedSets = this._questionSets.filter((s) => s.chapterId === chapter.id);
     if (updatedSets.length > 0) {
@@ -536,11 +526,21 @@ class LmsAdminServiceClass {
     return chapter;
   }
 
+  async publishChapterContent(chapterId: string): Promise<void> {
+    await this._rpc('admin_publish_chapter', { p_id: chapterId, p_published: true });
+    DataSync.emit('mcq');
+  }
+
   async updateChapter(chapter: McqChapter): Promise<void> {
+    await this.hydrate();
     const original = this._chapters.find(c => c.id === chapter.id);
+    if (chapter.isPublished && (!original || !original.isPublished)) {
+      const sets = await this.getQuestionSetsForChapter(chapter.id);
+      if (!sets.some(set => set.questionCount > 0)) throw new Error('Choose a medium and add questions before publishing.');
+    }
     await this._syncUpsert('mcq_chapters', {
       id: chapter.id, topic_id: chapter.topicId, title: chapter.title, slug: chapter.slug,
-      description: chapter.description || '', display_order: chapter.displayOrder, is_published: chapter.isPublished,
+      description: chapter.description || '', display_order: chapter.displayOrder,
     });
     if (!original || original.isPublished !== chapter.isPublished) {
       await this._rpc('admin_publish_chapter', { p_id: chapter.id, p_published: chapter.isPublished });
@@ -611,13 +611,7 @@ class LmsAdminServiceClass {
       await this._persist();
     }
     return this._questionSets
-      .filter((s) => {
-        if (s.chapterId !== chapterId) return false;
-        if (!publishedOnly || s.status === 'published') return true;
-        return this._mcqQuestions.some(
-          (q) => q.questionSetId === s.id && q.status === 'published'
-        );
-      })
+      .filter(s => s.chapterId === chapterId && (!publishedOnly || s.status === 'published'))
       .map((s) => ({
         ...s,
         questionCount: this._mcqQuestions.filter((q) => q.questionSetId === s.id).length,
@@ -635,10 +629,10 @@ class LmsAdminServiceClass {
       chapterId,
       mediumId,
       version: 1,
-      status: 'published',
+      status: 'draft',
       questionCount: 0,
       createdAt: new Date().toISOString(),
-      publishedAt: new Date().toISOString(),
+      publishedAt: null,
     };
     this._questionSets.push(set);
     await this._syncUpsert('mcq_question_sets', {
@@ -719,7 +713,7 @@ class LmsAdminServiceClass {
         (q) =>
           q.chapterId === chapterId &&
           q.language.toLowerCase() === normLang &&
-          (q.status === 'published' || chapterPublished)
+          q.status === 'published' && chapterPublished
       )
       .sort((a, b) => a.displayOrder - b.displayOrder);
   }
@@ -937,7 +931,7 @@ class LmsAdminServiceClass {
       title: params.title.trim(),
       description: params.description.trim(),
       testDate: params.testDate,
-      status: params.status ?? 'draft',
+      status: 'draft',
       questionCount: 0,
       answersReleased: false,
       attemptsCount: 0,
@@ -971,7 +965,11 @@ class LmsAdminServiceClass {
     if (idx !== -1) {
       const prev = this._liveTests[idx];
       // Once a live test is closed, it cannot be re-opened or re-published
-      const nextStatus = prev.status === 'closed' ? 'closed' : test.status;
+      let nextStatus = prev.status === 'closed' ? 'closed' : test.status;
+      if (nextStatus === 'published' && prev.status !== 'published') {
+        const questions = await this.getLiveTestQuestions(test.id);
+        if (questions.length === 0) throw new Error('Add at least one question before publishing this live test.');
+      }
       saved = { ...test, status: nextStatus };
       this._liveTests[idx] = saved;
     }
@@ -1103,7 +1101,11 @@ class LmsAdminServiceClass {
     }
     return this._liveTestSubmissions
       .filter((s) => s.testId === testId)
-      .sort((a, b) => b.marksObtained - a.marksObtained)
+      .sort((a, b) =>
+        b.marksObtained - a.marksObtained ||
+        b.percentage - a.percentage ||
+        new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime()
+      )
       .map((s, idx) => ({ ...s, rank: idx + 1 }));
   }
 
@@ -1152,7 +1154,6 @@ class LmsAdminServiceClass {
       createdAt: now,
       updatedAt: now,
     };
-    this._noteFolders.push(folder);
     await this._syncUpsert('note_folders', {
       id: folder.id,
       name: folder.name,
@@ -1160,6 +1161,7 @@ class LmsAdminServiceClass {
       created_at: folder.createdAt,
       updated_at: folder.updatedAt,
     });
+    this._noteFolders.push(folder);
     await this._persist();
     DataSync.emit('notes');
     return folder;
@@ -1168,10 +1170,6 @@ class LmsAdminServiceClass {
   async updateNoteFolder(folder: NoteFolder): Promise<void> {
     await this.hydrate();
     const updated = { ...folder, name: folder.name.trim(), updatedAt: new Date().toISOString() };
-    const idx = this._noteFolders.findIndex((f) => f.id === folder.id);
-    if (idx !== -1) {
-      this._noteFolders[idx] = updated;
-    }
     await this._syncUpsert('note_folders', {
       id: updated.id,
       name: updated.name,
@@ -1179,6 +1177,8 @@ class LmsAdminServiceClass {
       created_at: updated.createdAt,
       updated_at: updated.updatedAt,
     });
+    const idx = this._noteFolders.findIndex((f) => f.id === folder.id);
+    if (idx !== -1) this._noteFolders[idx] = updated;
     await this._persist();
     DataSync.emit('notes');
   }
@@ -1197,11 +1197,11 @@ class LmsAdminServiceClass {
       }
     }
     const delIds = Array.from(toDelete);
+    await this._syncDeleteIn('note_folders', 'id', delIds);
     this._noteFolders = this._noteFolders.filter((f) => !toDelete.has(f.id));
     this._pdfMaterials = this._pdfMaterials.map((n) =>
       n.folderId && toDelete.has(n.folderId) ? { ...n, folderId: null } : n
     );
-    await this._syncDeleteIn('note_folders', 'id', delIds);
     await this._persist();
     DataSync.emit('notes');
   }
@@ -1248,7 +1248,6 @@ class LmsAdminServiceClass {
   async createPdfMaterial(note: PdfMaterial): Promise<PdfMaterial> {
     await this.hydrate();
     const created = { ...(await this._preparePdf(note)), id: note.id || uid() };
-    this._pdfMaterials.unshift(created);
     await this._syncUpsert('pdf_materials', {
       id: created.id,
       title: created.title,
@@ -1267,6 +1266,7 @@ class LmsAdminServiceClass {
       is_published: created.isPublished !== false,
       created_at: created.createdAt,
     });
+    this._pdfMaterials.unshift(created);
     await this._persist();
     DataSync.emit('notes');
     return created;
@@ -1275,8 +1275,6 @@ class LmsAdminServiceClass {
   async updatePdfMaterial(note: PdfMaterial): Promise<void> {
     note = await this._preparePdf(note);
     await this.hydrate();
-    const idx = this._pdfMaterials.findIndex((n) => n.id === note.id);
-    if (idx !== -1) this._pdfMaterials[idx] = note;
     await this._syncUpsert('pdf_materials', {
       id: note.id,
       title: note.title,
@@ -1295,14 +1293,16 @@ class LmsAdminServiceClass {
       is_published: note.isPublished !== false,
       created_at: note.createdAt,
     });
+    const idx = this._pdfMaterials.findIndex((n) => n.id === note.id);
+    if (idx !== -1) this._pdfMaterials[idx] = note;
     await this._persist();
     DataSync.emit('notes');
   }
 
   async deletePdfMaterial(noteId: string): Promise<void> {
     await this.hydrate();
-    this._pdfMaterials = this._pdfMaterials.filter((n) => n.id !== noteId);
     await this._syncDelete('pdf_materials', 'id', noteId);
+    this._pdfMaterials = this._pdfMaterials.filter((n) => n.id !== noteId);
     await this._persist();
     DataSync.emit('notes');
   }

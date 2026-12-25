@@ -35,6 +35,7 @@ function environment() {
     '@react-native-async-storage/async-storage': { __esModule: true, default: { async getItem(key) { return saved.get(key) ?? null; }, async setItem(key,value) { saved.set(key,value); } } },
     'react-native': { Platform: { OS: 'web' } },
     'expo-file-system': {},
+    'expo-file-system/legacy': {},
   };
   function load(filename) {
     filename = path.resolve(root, filename);
@@ -86,9 +87,23 @@ async function main() {
   await service.attachChapterLanguage('chapter', 'med-en');
   const setWrite = e.calls.find(c => c.table === 'mcq_question_sets' && c.action === 'upsert');
   assert(!('version' in setWrite.payload), 'do not send a version column that the schema does not have');
-  await service.createChapter({ topicId: 'topic', title: 'Chapter' });
+  assert.equal(setWrite.payload.status, 'draft', 'an empty medium must start as a draft');
+  assert.equal(setWrite.payload.published_at, null);
+  const draftChapter = await service.createChapter({ topicId: 'topic', title: 'Chapter', isPublished: true });
   const chapterWrite = e.calls.find(c => c.table === 'mcq_chapters' && c.action === 'upsert');
   assert.equal(chapterWrite.payload.description, '', 'optional descriptions must meet the database constraint');
+  assert.equal(chapterWrite.payload.is_published, false, 'new chapters must remain drafts even if a caller requests immediate publication');
+  await assert.rejects(service.updateChapter({ ...draftChapter, isPublished: true }), /add questions before publishing/);
+
+  const learnerData = e.load('src/services/dataService.ts').DataService;
+  e.rows.set('mcq_topics', [
+    { id: 'root-subject', name: 'Postal Rules', is_published: true, is_active: true },
+    { id: 'child-subject', name: 'Subfolder', parent_id: 'root-subject', is_published: true, is_active: true },
+    { id: 'draft-subject', name: 'Draft subject', is_published: false, is_active: true },
+  ]);
+  const folders = await learnerData.getMcqFolders();
+  assert.equal(folders.length, 1, 'learner root lists must show root subjects without preset exam cadres, child folders or drafts');
+  assert.equal(folders[0].id, 'root-subject');
 
   const pdf = { id: 'pdf-fixture', title: 'Fixture', pdfUrl: 'blob:fixture', storagePath: '', description: '',
     categoryCode: 'NOTES', fileSize: '1 KB', pagesCount: 1, isFree: true, downloadCount: 0, allowDownload: false,
@@ -102,6 +117,30 @@ async function main() {
   await assert.rejects(service.createPdfMaterial(pdf), /Upload unavailable/);
   assert.equal(e.calls.filter(c => c.table === 'pdf_materials').length, count);
 
+  // A disconnected admin must never see device-only folder/PDF changes as saved.
+  const offline = environment();
+  const offlineService = offline.load('src/services/lmsAdminService.ts').LmsAdminService;
+  await offlineService.hydrate();
+  const folder = { id: 'existing-folder', name: 'Saved folder', parentId: null, createdAt: pdf.createdAt, updatedAt: pdf.createdAt };
+  const savedPdf = { ...pdf, pdfUrl: 'https://example.invalid/saved.pdf', folderId: folder.id, isPublished: true };
+  offlineService._noteFolders = [folder];
+  offlineService._pdfMaterials = [savedPdf];
+  offline.remote.client = null;
+  await assert.rejects(offlineService.createNoteFolder('Unsaved folder'), /not been published/);
+  assert.equal(offlineService._noteFolders.length, 1, 'failed creation must not leave a phantom folder');
+  await assert.rejects(offlineService.updateNoteFolder({ ...folder, name: 'Unsaved rename' }), /not been published/);
+  assert.equal(offlineService._noteFolders[0].name, folder.name);
+  await assert.rejects(offlineService.deleteNoteFolder(folder.id), /Sign in/);
+  assert.equal(offlineService._noteFolders.length, 1);
+  assert.equal(offlineService._pdfMaterials[0].folderId, folder.id);
+  await assert.rejects(offlineService.createPdfMaterial({ ...savedPdf, id: 'unsaved-pdf' }), /not been published/);
+  assert.equal(offlineService._pdfMaterials.length, 1, 'failed save must not leave a phantom PDF');
+  await assert.rejects(offlineService.updatePdfMaterial({ ...savedPdf, title: 'Unsaved title' }), /not been published/);
+  assert.equal(offlineService._pdfMaterials[0].title, savedPdf.title);
+  await assert.rejects(offlineService.deletePdfMaterial(savedPdf.id), /Sign in/);
+  assert.equal(offlineService._pdfMaterials.length, 1);
+  assert.equal(offline.notices.length, 0, 'offline mutations must not report success');
+
   e.rows.set('submit_lms_test', [{ id: 'server-id', test_id: 'test', student_name: 'Student', phone_number: '',
     marks_obtained: 3, total_questions: 4, correct_count: 3, wrong_count: 1, attempted_count: 4, percentage: 75, answers: {}, submitted_at: new Date().toISOString() }]);
   const data = e.load('src/services/dataService.ts').DataService;
@@ -110,7 +149,7 @@ async function main() {
   assert.equal(result.id, 'server-id');
   e.faults.set('submit_lms_test', { message: 'Test closed' });
   await assert.rejects(data.submitLiveTest({ testId: 'test', studentName: '', phoneNumber: '', answers: {} }), /Test closed/);
-  console.log('PASS — remote settings, failed-save recovery, cache deletion, languages, PDF upload errors and server scoring');
+  console.log('PASS — remote settings, failed-save recovery, cache deletion, languages, PDF upload errors, offline folder/PDF integrity and server scoring');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
 

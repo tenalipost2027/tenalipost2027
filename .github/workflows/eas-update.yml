@@ -19,7 +19,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: tenali-post-rn/package-lock.json
 
@@ -38,3 +38,4 @@ jobs:
           EXPO_PUBLIC_SUPABASE_URL: https://fblqxlvsksomnsciboch.supabase.co
           EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_LZmack_crPQHbjiU7NxZbw_oOdmoSCJ
           EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 763403958261-sr5fkliech5hooa8g8mu2i8ogvc7u0ho.apps.googleusercontent.com
+          EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: 763403958261-7c0r37sg128057to5ip8jed9lkto35mu.apps.googleusercontent.com

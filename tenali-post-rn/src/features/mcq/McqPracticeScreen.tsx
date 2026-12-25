@@ -351,6 +351,15 @@ export const McqPracticeScreen: React.FC = () => {
               >
                 <Text style={{ color: '#fff', fontWeight: '500' }}>Continue</Text>
               </TouchableOpacity>
+              <TouchableOpacity
+                style={[AppStyles.outlinedButton, { flex: 1 }]}
+                onPress={() => {
+                  setSummaryOpen(false);
+                  navigation.navigate('MainNav');
+                }}
+              >
+                <Text style={AppStyles.outlinedButtonText}>Home</Text>
+              </TouchableOpacity>
             </View>
           </View>
         </View>

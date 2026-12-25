@@ -1,3 +1,9 @@
+## Completed Android artifacts — 1.0.1
+
+The signed APK and AAB are in `builds/TENALI-POST-1.0.1.apk` and `builds/TENALI-POST-1.0.1.aab`. Both use the existing release certificate, versionCode 2 and target API 36. APK update installation/cold start and 16KB native alignment passed. Google bundletool accepted the AAB. See `PLAY_RELEASE_CHECKLIST.md` for remaining Firebase, hosting, real-device and Play Console acceptance steps, and `CHANGED_FILES.md` for the worktree file list. No GitHub push, OTA publication or Play upload was performed.
+## Latest verification — 1.0.1
+
+Use `builds/TENALI-POST-1.0.1.apk`. Its signature matches the earlier app, versionCode is 2, and target API is 36. It installed over the existing emulator app, cold-started successfully and remained running with no captured crash/JavaScript errors. Physical-phone authenticated acceptance and Firebase messaging setup remain pending. See `PLAY_RELEASE_CHECKLIST.md` for current artifacts, checks and manual release blockers. The older notes below are historical.
 # TENALI POST testing and updates
 
 The admin website and Android app use the same hosted Supabase project. The installed app fetches its data directly from Supabase.
@@ -6,11 +12,13 @@ The admin website and Android app use the same hosted Supabase project. The inst
 
 The preview build produces a standalone APK. It includes its JavaScript bundle and does not require the localhost development server. Students need internet access for sign-in and online learning materials.
 
-The first preview build submitted in this session is available at https://expo.dev/accounts/venkatabalaji07s-team/projects/tenalipost/builds/427b896d-7279-44c8-ba04-72f229868049 once completed.
+Use `builds/TENALI-POST-google-1.0.0.apk` (79,602,302 bytes), EAS build `fb217292-99b3-4ab2-973a-6ad32d5effc0`.
 
-This build completed successfully. The downloaded APK is builds/TENALI-POST-test-1.0.0.apk (79,585,790 bytes). Physical-device installation has not been verified in this workspace.
+This APK has a valid v2 signature. It installed successfully with `adb install -r` on the local x86_64 Android emulator and cold-launched to the sign-in screen. The app process remained running and the crash buffer was empty. The emulator separately displayed a Pixel Launcher ANR; this limits emulator UI testing. Physical-phone installation and successful authenticated Google sign-in remain unverified. Android 7 or newer is required.
 
-Android Google sign-in needs the native OAuth client and signing-certificate configuration. Use confirmed email/password accounts for initial testing.
+Do not distribute the original `TENALI-POST-test-1.0.0.apk`. Its native binary omitted ExpoApplication and crashed on startup. The direct expo-application dependency and clean EAS prebuild are present in the newer builds. A JavaScript update cannot repair a missing native module.
+
+The latest Google APK includes the Android OAuth client ID. The presence of that configuration does not establish that Google sign-in completes on a physical device. Use confirmed email/password accounts for initial testing too.
 
 ## Managing content
 
@@ -20,14 +28,14 @@ Hosting the admin website is optional for local testing. Hosting it later allows
 
 ## Code changes
 
-Pushing a Git commit alone does not change installed apps.
+The repository contains `.github/workflows/eas-update.yml`, which attempts a preview OTA publish on pushes to main. Its successful execution has not been verified here. It requires a valid GitHub Actions `EXPO_TOKEN` secret. Do not assume that a push reaches installed apps until the workflow and update channel are verified. The workflow now includes the Android OAuth client ID alongside the web ID.
 
 - Changes to admin website code require updating the local server or redeploying that website.
 - Compatible JavaScript, layout and image changes can use Expo Update after the update channel and installed build compatibility have been verified.
 - Native dependencies, Android permissions and Expo SDK changes require a new Android build.
 - Testers manually install a newer APK. Published releases use an AAB uploaded to Google Play.
 
-The explicit runtime version is 1.0.0, matching android/app/src/main/res/values/strings.xml. Change runtime versions when native compatibility changes. Never send an update built for different native dependencies to an older runtime.
+The existing APKs use explicit runtime version 1.0.0, including the retired original APK. Distribute the corrected APK to every tester before relying on OTA updates. Increment the runtime version for future native changes and rebuild; never send an update built for different native dependencies to an older runtime.
 
 ## Build commands
 

@@ -3,6 +3,7 @@ import { DataSync } from '../core/utils/dataSync';
 import { Announcement, announcementFromJson } from '../models';
 import { AuthService } from './authService';
 import { SupabaseService } from './supabaseService';
+import { adminNotices } from '../shared/AdminControls';
 
 const ANNOUNCEMENTS_STORAGE_KEY = 'tenali_post_announcements_v1';
 
@@ -53,7 +54,13 @@ class AnnouncementServiceClass {
       const { data, error } = await query.order('published_at', { ascending: false });
       if (error) throw error;
 
-      const readIds = new Set<string>(this._localReadIds);
+      const readIds = new Set<string>();
+      const dismissedIds = new Set<string>();
+      if (userId) {
+        const { data: dismissed, error: dismissalError } = await client.from('announcement_dismissals').select('announcement_id').eq('user_id', userId);
+        if (dismissalError) throw dismissalError;
+        for (const row of dismissed ?? []) dismissedIds.add(String(row.announcement_id));
+      }
       if (userId) {
         try {
           const { data: readsData } = await client
@@ -68,12 +75,11 @@ class AnnouncementServiceClass {
         }
       }
 
-      return (data ?? []).map((json: any) =>
+      return (data ?? []).filter((json: any) => !dismissedIds.has(String(json.id))).map((json: any) =>
         announcementFromJson(json, readIds.has(String(json.id ?? '')))
       );
     } catch (e) {
-      console.warn('[AnnouncementService] Fallback to local announcements:', e);
-      return this._getLocalAnnouncements(isAdmin);
+      throw e;
     }
   }
 
@@ -81,6 +87,15 @@ class AnnouncementServiceClass {
     return this._localAnnouncements
       .filter((a) => isAdmin || a.isPublished)
       .map((a) => ({ ...a, isRead: this._localReadIds.has(a.id) }));
+  }
+
+  async dismissForUser(announcementIds: string[], userId: string): Promise<void> {
+    const client = SupabaseService.client;
+    if (!client || !userId) throw new Error('Sign in to remove notifications.');
+    if (!announcementIds.length) return;
+    const { error } = await client.from('announcement_dismissals').upsert(announcementIds.map(id => ({ user_id: userId, announcement_id: id })));
+    if (error) throw new Error('Could not remove notification: ' + error.message);
+    DataSync.emit('announcements');
   }
 
   async markAsRead(announcementId: string, userId: string): Promise<void> {
@@ -117,6 +132,22 @@ class AnnouncementServiceClass {
     }
   }
 
+  async dispatchPendingNotifications(): Promise<number> {
+    const client = SupabaseService.client;
+    if (!client) throw new Error('Sign in first.');
+    const { data, error } = await client.functions.invoke('dispatch-announcements');
+    if (error) throw new Error('Phone notification delivery is unavailable. Check the server configuration.');
+    return Number(data?.accepted || 0);
+  }
+
+  private async _dispatchPush(): Promise<void> {
+    try {
+      await this.dispatchPendingNotifications();
+      return;
+    } catch {}
+    adminNotices.show('Announcement published in the app. Device push is awaiting server/Firebase setup.', 'error');
+  }
+
   async createAnnouncement(params: { title: string; message: string; isPublished?: boolean; createdBy?: string }): Promise<Announcement> {
     const client = SupabaseService.client;
     if (!client) throw new Error('Sign in before publishing.');
@@ -127,6 +158,9 @@ class AnnouncementServiceClass {
     }).select().single();
     if (error) throw new Error('Could not publish announcement: ' + error.message);
     DataSync.emit('announcements');
+    if (params.isPublished !== false) {
+      await this._dispatchPush();
+    }
     return announcementFromJson(data);
   }
 
@@ -140,6 +174,9 @@ class AnnouncementServiceClass {
     const { error } = await client.from('announcements').update(updates).eq('id', params.id).select('id').single();
     if (error) throw new Error('Announcement was not updated: ' + error.message);
     DataSync.emit('announcements');
+    if (params.isPublished === true) {
+      await this._dispatchPush();
+    }
   }
 
   async deleteAnnouncement(id: string): Promise<void> {

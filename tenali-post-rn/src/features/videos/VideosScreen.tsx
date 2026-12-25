@@ -170,33 +170,6 @@ export const VideosScreen: React.FC = () => {
 
   return (
     <View style={AppStyles.screenContainer}>
-      {exams.length > 0 && (
-        <View style={styles.filterRow}>
-          <TouchableOpacity
-            style={[styles.chip, selectedExamId === 'all' && styles.chipActive]}
-            onPress={() => setSelectedExamId('all')}
-          >
-            <Text style={[styles.chipText, selectedExamId === 'all' && styles.chipTextActive]}>
-              ALL
-            </Text>
-          </TouchableOpacity>
-          {exams.slice(0, 6).map((ex) => {
-            const active = selectedExamId === ex.id;
-            return (
-              <TouchableOpacity
-                key={ex.id}
-                style={[styles.chip, active && styles.chipActive]}
-                onPress={() => setSelectedExamId(ex.id)}
-              >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                  {ex.code}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      )}
-
       {selectedFolderId && activeFolder && (
         <View style={styles.breadcrumbBar}>
           <TouchableOpacity

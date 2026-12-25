@@ -1,7 +1,10 @@
 import { adminNotices } from '../shared/AdminControls';
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useAuth } from './AuthContext';
+import { DataSync } from '../core/utils/dataSync';
 import { Announcement } from '../models';
 import { AnnouncementService } from '../services/announcementService';
+import { PushService } from '../services/pushService';
 
 interface NotificationContextValue {
   announcements: Announcement[];
@@ -9,6 +12,7 @@ interface NotificationContextValue {
   errorMessage: string | null;
   unreadCount: number;
   loadAnnouncements: (userId?: string | null, isAdmin?: boolean) => Promise<void>;
+  dismissNotifications: (ids: string[]) => Promise<void>;
   markAsRead: (announcementId: string, userId?: string | null) => Promise<void>;
   markAllAsRead: (userId?: string | null) => Promise<void>;
   createAnnouncement: (params: {
@@ -31,23 +35,45 @@ const NotificationContext = createContext<NotificationContextValue | null>(null)
 export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
+  const { user, isAdmin: authenticatedAdmin } = useAuth();
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const requestVersion = useRef(0);
+  const currentOwner = useRef(user?.id);
+  currentOwner.current = user?.id;
 
   const unreadCount = announcements.filter((a) => !a.isRead && a.isPublished).length;
 
-  const loadAnnouncements = async (userId?: string | null, isAdmin = false) => {
+  const loadAnnouncements = async (userId?: string | null, isAdmin = authenticatedAdmin) => {
+    const version = ++requestVersion.current;
+    const owner = user?.id;
     setIsLoading(true);
     setErrorMessage(null);
     try {
-      const list = await AnnouncementService.fetchAnnouncements(userId, isAdmin);
-      setAnnouncements(list);
+      const list = await AnnouncementService.fetchAnnouncements(userId ?? user?.id, isAdmin);
+      if (version === requestVersion.current && currentOwner.current === owner) setAnnouncements(list);
     } catch (e: any) {
-      setErrorMessage(e?.message ?? String(e));
+      if (version === requestVersion.current && currentOwner.current === owner) setErrorMessage(e?.message ?? String(e));
     } finally {
-      setIsLoading(false);
+      if (version === requestVersion.current) setIsLoading(false);
     }
+  };
+
+  useEffect(() => {
+    setAnnouncements([]);
+    if (!user?.id) return;
+    void PushService.register().catch(() => {});
+    void loadAnnouncements(user.id, authenticatedAdmin);
+    return DataSync.subscribe(topic => {
+      if (topic === 'all' || topic === 'announcements') void loadAnnouncements(user.id, authenticatedAdmin);
+    });
+  }, [user?.id, authenticatedAdmin]);
+
+  const dismissNotifications = async (ids: string[]) => {
+    if (!user?.id) throw new Error('Sign in to remove notifications.');
+    await AnnouncementService.dismissForUser(ids, user.id);
+    setAnnouncements(prev => prev.filter(item => !ids.includes(item.id)));
   };
 
   const markAsRead = async (announcementId: string, userId?: string | null) => {
@@ -75,7 +101,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
   }) => {
     try {
       const created = await AnnouncementService.createAnnouncement(params);
-      setAnnouncements((prev) => [created, ...prev]);
+      setAnnouncements((prev) => [created, ...prev.filter(item => item.id !== created.id)]);
       return true;
     } catch (e: any) {
       setErrorMessage(e?.message ?? String(e));
@@ -132,6 +158,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
         errorMessage,
         unreadCount,
         loadAnnouncements,
+        dismissNotifications,
         markAsRead,
         markAllAsRead,
         createAnnouncement,

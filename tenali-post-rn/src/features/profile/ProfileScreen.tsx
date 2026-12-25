@@ -90,6 +90,8 @@ export const ProfileScreen: React.FC = () => {
         </View>
 
 
+        <TouchableOpacity accessibilityRole="button" style={AppStyles.outlinedButton} onPress={() => navigation.navigate('Privacy')}><Text>Privacy Policy</Text></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" style={AppStyles.outlinedButton} onPress={() => navigation.navigate('DeleteAccount')}><Text style={{ color: AppColors.errorRed }}>Delete account and data</Text></TouchableOpacity>
         <TouchableOpacity style={styles.logoutBtn} onPress={handleSignOut}>
           <Ionicons name="log-out-outline" size={20} color={AppColors.secondaryMaroon} />
           <Text style={styles.logoutText}>Sign Out of TENALI POST</Text>

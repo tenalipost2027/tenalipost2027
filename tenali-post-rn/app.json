@@ -4,11 +4,11 @@
     "owner": "venkatabalaji07s-team",
     "slug": "tenalipost",
     "scheme": "tenalipost",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/app_icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": false,
+    "newArchEnabled": true,
     "splash": {
       "image": "./assets/images/app_icon.png",
       "resizeMode": "contain",
@@ -23,7 +23,15 @@
         "foregroundImage": "./assets/images/adaptive_icon.png",
         "backgroundColor": "#FFFFFF"
       },
-      "package": "com.tenaliexam.tenalipost"
+      "package": "com.tenaliexam.tenalipost",
+      "versionCode": 2,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "web": {
       "favicon": "./assets/images/tenali_post_logo.png"
@@ -34,9 +42,15 @@
       }
     },
     "plugins": [
-      "expo-font"
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "announcements"
+        }
+      ]
     ],
-    "runtimeVersion": "1.0.0",
+    "runtimeVersion": "1.0.1",
     "updates": {
       "url": "https://u.expo.dev/a4424339-4065-4c24-9839-349ec34cddc2"
     }
