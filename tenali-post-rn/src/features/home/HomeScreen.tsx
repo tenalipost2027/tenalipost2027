@@ -569,6 +569,16 @@ export const HomeScreen: React.FC<Props> = ({ onSelectTab }) => {
             label: 'YouTube',
             url: 'https://www.youtube.com/@tenalipost',
           },
+          {
+            id: 'facebook',
+            label: 'Facebook',
+            url: 'https://www.facebook.com/share/1FdwbMP8Qu/',
+          },
+          {
+            id: 'instagram',
+            label: 'Instagram',
+            url: 'https://www.instagram.com/tenalipostalacademy?hvrq=MWV1eDFwbml0am53cA==',
+          },
         ]}
       />
     </ScrollView>

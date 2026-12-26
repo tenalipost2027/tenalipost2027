@@ -18,8 +18,16 @@ import { AppColors, AppStyles } from '../core/theme';
 import { useAuth } from '../providers/AuthContext';
 import { SuggestionService } from '../services/suggestionService';
 
+const socialColors = {
+  whatsapp: '#25D366',
+  telegram: '#0088CC',
+  youtube: '#FF0000',
+  facebook: '#1877F2',
+  instagram: '#D62976',
+};
+
 export interface SocialLinkItem {
-  id: 'whatsapp' | 'telegram' | 'youtube';
+  id: keyof typeof socialColors;
   label: string;
   url: string;
 }
@@ -66,13 +74,22 @@ export const WordmarkFooter: React.FC<Props> = ({
         />
       );
     }
+    if (id === 'facebook') {
+      return <FontAwesome5 name="facebook-f" size={21} color="#FFFFFF" />;
+    }
+    if (id === 'instagram') {
+      return (
+        <LinearGradient
+          colors={['#FCAF45', '#E1306C', '#833AB4']}
+          start={{ x: 0, y: 1 }}
+          end={{ x: 1, y: 0 }}
+          style={styles.instagram}
+        >
+          <Ionicons name="logo-instagram" size={24} color="#FFFFFF" />
+        </LinearGradient>
+      );
+    }
     return <Ionicons name="logo-youtube" size={21} color="#FFFFFF" />;
-  };
-
-  const getSocialBg = (id: SocialLinkItem['id']) => {
-    if (id === 'whatsapp') return '#25D366';
-    if (id === 'telegram') return '#0088CC';
-    return '#FF0000';
   };
 
   const handleSubmitSuggestion = async () => {
@@ -119,7 +136,7 @@ export const WordmarkFooter: React.FC<Props> = ({
         </TouchableOpacity>
       </View>
 
-      {/* Social Links: Centered Icon-only 3-app row */}
+      {/* Social links */}
       {socials.length > 0 && (
         <View style={styles.socialRow}>
           {socials.map((item) => (
@@ -128,8 +145,10 @@ export const WordmarkFooter: React.FC<Props> = ({
               activeOpacity={0.85}
               accessibilityRole="link"
               accessibilityLabel={item.label}
-              style={[styles.socialBtn, { backgroundColor: getSocialBg(item.id) }]}
-              onPress={() => Linking.openURL(item.url).catch(() => {})}
+              style={[styles.socialBtn, { backgroundColor: socialColors[item.id] }]}
+              onPress={() => Linking.openURL(item.url).catch(() =>
+                showAlert('Unable to open ' + item.label, 'Please try again in your browser.')
+              )}
             >
               {renderSocialIcon(item.id)}
             </TouchableOpacity>
@@ -283,10 +302,19 @@ const styles = StyleSheet.create({
   socialRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 18,
+    alignSelf: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
     marginTop: 16,
     width: '100%',
+    maxWidth: 292,
+  },
+  instagram: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
   },
   socialBtn: {
     width: 44,
