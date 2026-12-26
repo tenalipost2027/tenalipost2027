@@ -1,7 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppConstants } from '../core/constants';
 import {
-  isUserAdmin,
   UserProfile,
   userProfileFromJson,
 } from '../models';
@@ -39,16 +38,12 @@ class AuthServiceClass {
   }
 
   async restoreSession(): Promise<UserProfile | null> {
-    if ((this._isLocalSession || this._isGoogleSession) && this._currentUser) {
-      return this._currentUser;
-    }
-
     await AsyncStorage.removeItem(GOOGLE_SESSION_KEY);
 
     const client = SupabaseService.client;
-    if (!client) return this._currentUser;
 
     try {
+      if (!client) throw new Error('Authentication unavailable');
       const { data } = await client.auth.getSession();
       const user = data.session?.user;
       if (user) {
@@ -65,7 +60,9 @@ class AuthServiceClass {
       console.warn('[AuthService] Error restoring session:', e);
     }
 
-    return this._currentUser;
+    this._currentUser = null;
+    this._isAdmin = false;
+    return null;
   }
 
   async signInWithPassword(email: string, password: string): Promise<UserProfile> {
@@ -252,7 +249,7 @@ class AuthServiceClass {
   async signOut(): Promise<void> {
     await PushService.unregister().catch(() => {});
     const client = SupabaseService.client;
-    if (client && !this._isLocalSession && !this._isGoogleSession) {
+    if (client) {
       try {
         await client.auth.signOut();
       } catch (e) {
@@ -270,9 +267,8 @@ class AuthServiceClass {
     this._isAdmin = false;
   }
 
-  setCurrentUser(user: UserProfile | null, isAdmin?: boolean): void {
-    this._currentUser = user;
-    this._isAdmin = isAdmin !== undefined ? isAdmin : isUserAdmin(user);
+  updateCachedProfile(fullName: string, phoneNumber: string): void {
+    if (this._currentUser) this._currentUser = { ...this._currentUser, fullName, phoneNumber };
   }
 }
 

@@ -50,7 +50,14 @@ export function AdminOverview() {
     } catch (e: any) { setError(e.message || 'Could not load the dashboard.'); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void refresh(); return DataSync.subscribe(() => { void refresh(); }); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    return DataSync.subscribe(() => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => { void refresh(); }, 500);
+    });
+  }, [refresh]);
   const bars = totals ? [
     { label: 'MCQ questions', value: totals.mcqs, color: '#A4252B', route: 'AdminMcq' },
     { label: 'Video lessons', value: totals.videos, color: '#417FAD', route: 'AdminVideos' },

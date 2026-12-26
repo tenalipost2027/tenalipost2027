@@ -264,10 +264,7 @@ class LmsAdminServiceClass {
     const current = AuthService.currentUser;
     if (current) {
       await AuthService.saveProfile({ ...current, fullName: name.trim(), phoneNumber: phone.trim() });
-      AuthService.setCurrentUser(
-        { ...current, fullName: name.trim(), phoneNumber: phone.trim() },
-        true
-      );
+      AuthService.updateCachedProfile(name.trim(), phone.trim());
     }
     this._recordLocalAudit({
       actionType: 'UPDATE_PROFILE',

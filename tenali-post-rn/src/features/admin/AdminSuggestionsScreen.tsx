@@ -40,12 +40,16 @@ function formatDate(iso: string): string {
 export const AdminSuggestionsScreen: React.FC = () => {
   const [items, setItems] = useState<UserSuggestion[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
+    setError(null);
     try {
       const list = await SuggestionService.fetchSuggestions();
       setItems(list);
+    } catch (e: any) {
+      setError(e?.message || 'Suggestions could not be loaded.');
     } finally {
       setLoading(false);
     }
@@ -83,7 +87,9 @@ export const AdminSuggestionsScreen: React.FC = () => {
           subtitle="Feedback & suggestions submitted by users with profile details"
         />
 
-        {loading ? (
+        {error ? (
+          <Text accessibilityRole="alert" style={{ color: AppColors.errorRed, padding: 16 }}>{error}</Text>
+        ) : loading ? (
           <ActivityIndicator size="small" color={AppColors.primaryNavy} style={{ marginTop: 20 }} />
         ) : items.length === 0 ? (
           <View style={[AppStyles.card, styles.emptyCard]}>

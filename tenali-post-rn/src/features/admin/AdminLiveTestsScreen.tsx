@@ -159,7 +159,11 @@ export const AdminLiveTestsScreen: React.FC = () => {
 
   const openResults = async (t: LmsLiveTest) => {
     setActiveTest(t);
-    setSubmissions(await getLiveTestSubmissions(t.id));
+    const rows = await getLiveTestSubmissions(t.id);
+    setSubmissions([...rows].sort((a, b) => {
+      if (b.marksObtained !== a.marksObtained) return b.marksObtained - a.marksObtained;
+      return new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime();
+    }).map((row, index) => ({ ...row, rank: index + 1 })));
     setResultsModal(true);
   };
 

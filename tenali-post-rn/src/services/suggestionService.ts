@@ -68,21 +68,19 @@ export const SuggestionService = {
 
     const client = SupabaseService.client;
     if (client) {
-      try {
-        const { data, error } = await client
-          .from('suggestions')
-          .insert(payload)
-          .select('*')
-          .single();
-        if (!error && data) {
-          const created = mapRow(data);
-          const local = await readLocal();
-          await writeLocal([created, ...local.filter((s) => s.id !== created.id)]);
-          return created;
-        }
-      } catch {
-        // Fallback to local
+      const { data, error } = await client
+        .from('suggestions')
+        .insert(payload)
+        .select('*')
+        .single();
+      if (error) throw new Error(`Suggestion could not be sent: ${error.message}`);
+      if (data) {
+        const created = mapRow(data);
+        const local = await readLocal();
+        await writeLocal([created, ...local.filter((s) => s.id !== created.id)]);
+        return created;
       }
+      throw new Error('Suggestion could not be sent. Please try again.');
     }
 
     const localItem: UserSuggestion = {
@@ -103,23 +101,15 @@ export const SuggestionService = {
 
   async fetchSuggestions(): Promise<UserSuggestion[]> {
     const client = SupabaseService.client;
-    const local = await readLocal();
     if (client) {
-      try {
-        const { data, error } = await client
-          .from('suggestions')
-          .select('*')
-          .order('created_at', { ascending: false });
-        if (!error && Array.isArray(data)) {
-          const remote = data.map(mapRow);
-          return remote.sort(
-            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-          );
-        }
-      } catch {
-        // Fallback to local
-      }
+      const { data, error } = await client
+        .from('suggestions')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) throw new Error(`Suggestions could not be loaded: ${error.message}`);
+      if (Array.isArray(data)) return data.map(mapRow);
     }
+    const local = await readLocal();
     return [...local].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );

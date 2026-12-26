@@ -177,21 +177,17 @@ export const LmsAdminProvider: React.FC<{ children: React.ReactNode }> = ({
 
   useEffect(() => {
     loadOverview();
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     return DataSync.subscribe((topic) => {
       if (syncingRef.current) return;
-      if (
-        topic === 'all' ||
-        topic === 'mcq' ||
-        topic === 'exams' ||
-        topic === 'liveTests' ||
-        topic === 'notes' ||
-        topic === 'settings'
-      ) {
+      if (topic === 'videos') return;
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
         syncingRef.current = true;
         loadOverview().finally(() => {
           syncingRef.current = false;
         });
-      }
+      }, 350);
     });
   }, []);
 

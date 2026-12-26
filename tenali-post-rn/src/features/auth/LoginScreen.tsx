@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import * as Crypto from 'expo-crypto';
 import * as Google from 'expo-auth-session/providers/google';
+import { makeRedirectUri } from 'expo-auth-session';
 import { AppColors, AppStyles } from '../../core/theme';
 import { AppConstants } from '../../core/constants';
 import { LogoHeader } from '../../shared/LogoHeader';
@@ -103,7 +104,9 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
   };
 
   const [googleRequest, googleResponse, promptGoogleAsync] = Google.useIdTokenAuthRequest({
-    redirectUri: adminPortal && Platform.OS === 'web' ? window.location.origin : undefined,
+    redirectUri: Platform.OS === 'web'
+      ? (adminPortal ? window.location.origin : undefined)
+      : makeRedirectUri({ scheme: 'tenalipost' }),
     webClientId: AppConstants.googleWebClientId || 'unconfigured-web-client-id',
     androidClientId: AppConstants.googleAndroidClientId || 'unconfigured-android-client-id',
     iosClientId: AppConstants.googleIosClientId || 'unconfigured-ios-client-id',
@@ -267,7 +270,7 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
 
             <View style={styles.field}>
               <Text style={styles.label}>
-                {adminPortal ? 'Admin email' : 'Email Address'}
+                {adminPortal ? 'Admin email address' : 'Email Address'}
               </Text>
               <TextInput
                 style={[
@@ -278,7 +281,8 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
                 placeholderTextColor={AppColors.textMuted}
                 keyboardType="email-address"
                 autoCapitalize="none"
-                autoComplete="email"
+                autoComplete={adminPortal ? 'off' : 'email'}
+                textContentType={adminPortal ? 'none' : 'emailAddress'}
                 accessibilityLabel={adminPortal ? 'Admin email' : 'Email address'}
                 value={email}
                 onChangeText={setEmail}

@@ -468,25 +468,6 @@ export const AdminVideosScreen: React.FC = () => {
         </View>
       )}
 
-      <View style={styles.examBar}>
-        {exams.map((ex) => {
-          const active = selectedExamId === ex.id;
-          return (
-            <TouchableOpacity
-              key={ex.id}
-              style={[styles.chip, active && styles.chipActive]}
-              onPress={() => {
-                setSelectedExamId(ex.id);
-                setOpenedFolderId(null);
-                setSearchQuery('');
-              }}
-            >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>{ex.code}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
       {!openedFolderId ? (
         /* LEVEL 1: TOPIC FOLDERS LIST */
         <ScrollView contentContainerStyle={styles.scroll}>

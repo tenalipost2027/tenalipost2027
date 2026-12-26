@@ -57,7 +57,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const loggedIn = await AuthService.signInWithPassword(email, password);
       setUser(loggedIn);
-      await StreakService.recordLogin(loggedIn.id);
+      void StreakService.recordLogin(loggedIn.id).catch(() => console.warn('Login streak update failed.'));
       return true;
     } catch (e: any) {
       setErrorMessage(e?.message ?? String(e));

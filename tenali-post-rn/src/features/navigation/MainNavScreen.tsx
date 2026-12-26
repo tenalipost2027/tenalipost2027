@@ -16,6 +16,7 @@ import { ExamListScreen } from '../mcq/ExamListScreen';
 import { LiveTestsScreen } from '../live_tests/LiveTestsScreen';
 import { NotesScreen } from '../notes/NotesScreen';
 import { VideosScreen } from '../videos/VideosScreen';
+import { AuthService } from '../../services/authService';
 
 type TabKey = 'HomeTab' | 'McqTab' | 'LiveTestsTab' | 'NotesTab' | 'VideosTab';
 
@@ -84,6 +85,15 @@ export const MainNavScreen: React.FC = () => {
   ];
 
   const renderBody = () => {
+    if (settings.maintenanceMode && !AuthService.isAdmin) {
+      return (
+        <View style={styles.maintenanceGate}>
+          <Ionicons name="construct-outline" size={54} color={AppColors.secondaryMaroon} />
+          <Text style={styles.maintenanceTitle}>TENALI POST is temporarily unavailable</Text>
+          <Text style={styles.maintenanceText}>We are making improvements. Please check back shortly.</Text>
+        </View>
+      );
+    }
     switch (activeTab) {
       case 'McqTab':
         return settings.mcqEnabled ? <ExamListScreen /> : <View style={{ flex: 1, padding: 24 }}><Text>MCQ practice is temporarily unavailable. Please check again later.</Text></View>;
@@ -155,7 +165,8 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     flexDirection: 'row',
-    height: 58,
+    minHeight: 62,
+    paddingVertical: 4,
     alignItems: 'center',
   },
   tabItem: {
@@ -163,7 +174,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: 3,
   },
   iconWrap: {
     position: 'relative',
@@ -182,7 +193,27 @@ const styles = StyleSheet.create({
     borderColor: '#FFFFFF',
   },
   tabLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
+  },
+  maintenanceGate: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 28,
+    gap: 12,
+    backgroundColor: AppColors.bgWarm,
+  },
+  maintenanceTitle: {
+    color: AppColors.primaryNavy,
+    fontSize: 20,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  maintenanceText: {
+    color: AppColors.textSecondary,
+    fontSize: 16,
+    lineHeight: 23,
+    textAlign: 'center',
   },
 });
