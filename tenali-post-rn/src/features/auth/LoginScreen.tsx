@@ -32,7 +32,6 @@ export const LoginScreen: React.FC = () => {
     clearError,
   } = useAuth();
 
-  const [emailMode, setEmailMode] = useState(false);
   const [isSignUp, setIsSignUp] = useState(false);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -76,6 +75,7 @@ export const LoginScreen: React.FC = () => {
   };
 
   const handleSubmit = async () => {
+    if (isLoading || googleBusy) return;
     setLocalError(null);
     clearError();
 
@@ -83,7 +83,7 @@ export const LoginScreen: React.FC = () => {
       setLocalError('Please enter your full name.');
       return;
     }
-    if (!email.trim() || !email.includes('@')) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setLocalError('Please enter a valid email address.');
       return;
     }
@@ -115,24 +115,16 @@ export const LoginScreen: React.FC = () => {
                 <Text style={styles.errorText}>{displayedError}</Text>
               </View>
             )}
-            {canUseGoogle && !emailMode ? (
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel="Sign in with Google"
-                style={[styles.googleBtn, (isLoading || googleBusy) && { opacity: 0.7 }]}
-                disabled={isLoading || googleBusy}
-                onPress={startGoogleLogin}
-              >
-                {googleBusy ? <ActivityIndicator size="small" color="#DB4437" /> :
-                  <Image source={require('../../../assets/images/google_logo.png')} style={styles.googleLogo} resizeMode="contain" />}
-                <Text style={styles.googleBtnText}>Sign in</Text>
-              </TouchableOpacity>
-            ) : <>
             <View style={styles.tabRow}>
               <TouchableOpacity
+                accessibilityRole="tab"
+                accessibilityState={{ selected: !isSignUp }}
+                disabled={isLoading || googleBusy}
                 style={[styles.tabBtn, !isSignUp && styles.tabBtnActive]}
                 onPress={() => {
                   setIsSignUp(false);
+                  setPassword('');
+                  setShowPassword(false);
                   setLocalError(null);
                   clearError();
                 }}
@@ -142,9 +134,14 @@ export const LoginScreen: React.FC = () => {
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isSignUp }}
+                disabled={isLoading || googleBusy}
                 style={[styles.tabBtn, isSignUp && styles.tabBtnActive]}
                 onPress={() => {
                   setIsSignUp(true);
+                  setPassword('');
+                  setShowPassword(false);
                   setLocalError(null);
                   clearError();
                 }}
@@ -160,6 +157,8 @@ export const LoginScreen: React.FC = () => {
                 <Text style={styles.label}>Full Name</Text>
                 <TextInput
                   style={AppStyles.input}
+                  accessibilityLabel="Full name"
+                  autoComplete="name"
                   placeholder="Enter your full name"
                   placeholderTextColor={AppColors.textMuted}
                   value={fullName}
@@ -191,7 +190,7 @@ export const LoginScreen: React.FC = () => {
               <View style={styles.passwordWrap}>
                 <TextInput
                   style={[AppStyles.input, { flex: 1, borderWidth: 0 }]}
-                  placeholder="Enter password"
+                  placeholder={isSignUp ? 'At least 6 characters' : 'Enter password'}
                   placeholderTextColor={AppColors.textMuted}
                   secureTextEntry={!showPassword}
                   autoComplete={isSignUp ? 'new-password' : 'current-password'}
@@ -218,7 +217,7 @@ export const LoginScreen: React.FC = () => {
             <TouchableOpacity
               style={[AppStyles.primaryButton, { marginTop: 8 }]}
               onPress={handleSubmit}
-              disabled={isLoading}
+              disabled={isLoading || googleBusy}
             >
               {isLoading ? (
                 <ActivityIndicator color={AppColors.surfaceWhite} />
@@ -229,24 +228,17 @@ export const LoginScreen: React.FC = () => {
               )}
             </TouchableOpacity>
 
-            </>}
             {canUseGoogle && (
               <TouchableOpacity
                 accessibilityRole="button"
-                style={{ minHeight: 44, justifyContent: 'center' }}
-                disabled={googleBusy || isLoading}
-                onPress={() => {
-                  setEmailMode(!emailMode);
-                  setIsSignUp(false);
-                  setPassword('');
-                  setShowPassword(false);
-                  setLocalError(null);
-                  clearError();
-                }}
+                accessibilityLabel="Sign in with Google"
+                style={[styles.googleBtn, (isLoading || googleBusy) && { opacity: 0.7 }]}
+                disabled={isLoading || googleBusy}
+                onPress={startGoogleLogin}
               >
-                <Text style={{ color: AppColors.primaryNavy, textAlign: 'center', fontSize: 15 }}>
-                  {emailMode ? 'Back to Google sign-in' : 'Use email instead'}
-                </Text>
+                {googleBusy ? <ActivityIndicator size="small" color="#DB4437" /> :
+                  <Image source={require('../../../assets/images/google_logo.png')} style={styles.googleLogo} resizeMode="contain" />}
+                <Text style={styles.googleBtnText}>Sign in with Google</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -285,11 +277,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 20,
     paddingBottom: 40,
-    gap: 18,
+    gap: 12,
   },
   heroCard: {
     alignItems: 'center',
-    paddingVertical: 16,
+    paddingVertical: 6,
   },
   heroSubtitle: {
     fontSize: 13,

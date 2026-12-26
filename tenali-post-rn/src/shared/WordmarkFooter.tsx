@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -49,6 +49,7 @@ export const WordmarkFooter: React.FC<Props> = ({
   const [aboutOpen, setAboutOpen] = useState(false);
   const [suggestionOpen, setSuggestionOpen] = useState(false);
   const [suggestionText, setSuggestionText] = useState('');
+  const sending = useRef(false);
   const [submitting, setSubmitting] = useState(false);
 
   const renderSocialIcon = (id: SocialLinkItem['id']) => {
@@ -79,6 +80,8 @@ export const WordmarkFooter: React.FC<Props> = ({
       showAlert('Suggestion Required', 'Please write your suggestion before submitting.');
       return;
     }
+    if (sending.current) return;
+    sending.current = true;
     setSubmitting(true);
     try {
       await SuggestionService.submitSuggestion(user, suggestionText);
@@ -88,6 +91,7 @@ export const WordmarkFooter: React.FC<Props> = ({
     } catch (e: any) {
       showAlert('Error', e?.message ?? String(e));
     } finally {
+      sending.current = false;
       setSubmitting(false);
     }
   };
@@ -190,12 +194,12 @@ export const WordmarkFooter: React.FC<Props> = ({
       </Modal>
 
       {/* Suggestions Modal */}
-      <Modal visible={suggestionOpen} transparent animationType="fade" onRequestClose={() => setSuggestionOpen(false)}>
+      <Modal visible={suggestionOpen} transparent animationType="fade" onRequestClose={() => { if (!sending.current) setSuggestionOpen(false); }}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Send a Suggestion</Text>
-              <TouchableOpacity onPress={() => setSuggestionOpen(false)} hitSlop={8}>
+              <TouchableOpacity disabled={submitting} onPress={() => setSuggestionOpen(false)} hitSlop={8}>
                 <Ionicons name="close" size={22} color={AppColors.primaryNavy} />
               </TouchableOpacity>
             </View>
@@ -206,6 +210,7 @@ export const WordmarkFooter: React.FC<Props> = ({
             <TextInput
               style={[AppStyles.input, styles.suggestInput]}
               placeholder="Share your feedback, topic request, or improvement idea..."
+              editable={!submitting}
               value={suggestionText}
               onChangeText={setSuggestionText}
               multiline

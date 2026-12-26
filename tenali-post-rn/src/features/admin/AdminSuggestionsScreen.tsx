@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -7,6 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Alert, TouchableOpacity } from '../../shared/AdminControls';
 import { Ionicons } from '@expo/vector-icons';
 import { AppColors, AppStyles } from '../../core/theme';
@@ -42,30 +43,48 @@ export const AdminSuggestionsScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = async () => {
-    setLoading(true);
-    setError(null);
+  const latest = useRef(0);
+  const load = useCallback(async (silent = false) => {
+    const request = ++latest.current;
+    if (!silent) setLoading(true);
     try {
       const list = await SuggestionService.fetchSuggestions();
+      if (request !== latest.current) return;
       setItems(list);
+      setError(null);
     } catch (e: any) {
-      setError(e?.message || 'Suggestions could not be loaded.');
+      if (request === latest.current) setError(e?.message || 'Suggestions could not be loaded.');
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    load();
   }, []);
+
+  useFocusEffect(useCallback(() => {
+    void load();
+    const refresh = () => {
+      if (typeof document === 'undefined' || !document.hidden) void load(true);
+    };
+    const timer = setInterval(refresh, 15000);
+    if (Platform.OS === 'web') window.addEventListener('focus', refresh);
+    return () => {
+      latest.current++;
+      clearInterval(timer);
+      if (Platform.OS === 'web') window.removeEventListener('focus', refresh);
+    };
+  }, [load]));
 
   const handleDelete = (item: UserSuggestion) => {
     confirmDelete(
       'Delete Suggestion',
       `Remove suggestion from ${item.userName}?`,
       async () => {
-        await SuggestionService.deleteSuggestion(item.id);
-        setItems((prev) => prev.filter((s) => s.id !== item.id));
+        try {
+          await SuggestionService.deleteSuggestion(item.id);
+          setItems(prev => prev.filter(s => s.id !== item.id));
+          void load(true);
+        } catch {
+          Alert.alert('Unable to delete', 'Refresh the inbox and try again.');
+        }
       }
     );
   };
@@ -76,7 +95,7 @@ export const AdminSuggestionsScreen: React.FC = () => {
         title="User Suggestions"
         showBack
         rightAction={
-          <TouchableOpacity onPress={load} hitSlop={8}>
+          <TouchableOpacity onPress={() => void load()} accessibilityLabel="Refresh suggestions" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="refresh" size={20} color={AppColors.primaryNavy} />
           </TouchableOpacity>
         }

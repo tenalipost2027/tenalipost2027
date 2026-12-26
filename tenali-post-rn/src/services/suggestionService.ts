@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SupabaseService } from './supabaseService';
 import { UserProfile } from '../models';
 
@@ -14,7 +13,6 @@ export interface UserSuggestion {
   createdAt: string;
 }
 
-const LOCAL_SUGGESTIONS_KEY = '@tenali_suggestions_v1';
 
 function mapRow(row: any): UserSuggestion {
   return {
@@ -30,100 +28,52 @@ function mapRow(row: any): UserSuggestion {
   };
 }
 
-async function readLocal(): Promise<UserSuggestion[]> {
-  try {
-    const raw = await AsyncStorage.getItem(LOCAL_SUGGESTIONS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-async function writeLocal(list: UserSuggestion[]): Promise<void> {
-  try {
-    await AsyncStorage.setItem(LOCAL_SUGGESTIONS_KEY, JSON.stringify(list));
-  } catch {
-    // Ignore storage error
-  }
-}
-
 export const SuggestionService = {
-  async submitSuggestion(user: UserProfile | null, message: string): Promise<UserSuggestion> {
+  async submitSuggestion(user: UserProfile | null, message: string): Promise<void> {
     const trimmed = message.trim();
-    if (!trimmed) {
-      throw new Error('Please enter your suggestion.');
-    }
-
-    const payload = {
-      user_id: user?.id ?? null,
-      user_name: user?.fullName || 'Aspirant',
-      user_email: user?.email || '',
-      user_phone: user?.phoneNumber || '',
-      user_location: user?.location || user?.postalCircle || '',
-      user_role: user?.role || 'student',
-      message: trimmed,
-    };
-
+    if (!trimmed) throw new Error('Please enter your suggestion.');
     const client = SupabaseService.client;
-    if (client) {
-      const { data, error } = await client
-        .from('suggestions')
-        .insert(payload)
-        .select('*')
-        .single();
-      if (error) throw new Error(`Suggestion could not be sent: ${error.message}`);
-      if (data) {
-        const created = mapRow(data);
-        const local = await readLocal();
-        await writeLocal([created, ...local.filter((s) => s.id !== created.id)]);
-        return created;
-      }
-      throw new Error('Suggestion could not be sent. Please try again.');
+    if (!client) throw new Error('Connect to the internet and try sending again.');
+    const { data, error: sessionError } = await client.auth.getSession();
+    const account = data.session?.user;
+    if (sessionError || !account || !user || account.id !== user.id) {
+      throw new Error('Please sign in again before sending your suggestion.');
     }
 
-    const localItem: UserSuggestion = {
-      id: `local_sug_${Date.now()}`,
-      userId: payload.user_id,
-      userName: payload.user_name,
-      userEmail: payload.user_email,
-      userPhone: payload.user_phone,
-      userLocation: payload.user_location,
-      userRole: payload.user_role,
-      message: payload.message,
-      createdAt: new Date().toISOString(),
-    };
-    const local = await readLocal();
-    await writeLocal([localItem, ...local]);
-    return localItem;
+    // Students may insert, but only administrators may read the inbox.
+    // Asking PostgREST for the inserted row would roll back a student's insert.
+    const { error } = await client.from('suggestions').insert({
+      user_id: account.id,
+      user_name: user.fullName || 'Aspirant',
+      user_email: account.email || '',
+      user_phone: user.phoneNumber || '',
+      user_location: user.location || user.postalCircle || '',
+      user_role: user.role || 'student',
+      message: trimmed,
+    });
+    if (error) {
+      if (error.code === '42501' || error.code === 'PGRST301') {
+        throw new Error('Please sign in again before sending your suggestion.');
+      }
+      throw new Error('Could not send your suggestion. Check your connection and try again.');
+    }
   },
 
   async fetchSuggestions(): Promise<UserSuggestion[]> {
     const client = SupabaseService.client;
-    if (client) {
-      const { data, error } = await client
-        .from('suggestions')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (error) throw new Error(`Suggestions could not be loaded: ${error.message}`);
-      if (Array.isArray(data)) return data.map(mapRow);
-    }
-    const local = await readLocal();
-    return [...local].sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
+    if (!client) throw new Error('Connect to the internet to load suggestions.');
+    const { data, error } = await client
+      .from('suggestions')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (error || !data) throw new Error('Could not load suggestions. Please refresh.');
+    return data.map(mapRow);
   },
 
   async deleteSuggestion(id: string): Promise<void> {
     const client = SupabaseService.client;
-    if (client && !id.startsWith('local_sug_')) {
-      try {
-        const { error } = await client.from('suggestions').delete().eq('id', id);
-        if (error) throw error;
-      } catch (error) { throw error; }
-    }
-    const local = await readLocal();
-    await writeLocal(local.filter((s) => s.id !== id));
+    if (!client) throw new Error('Connect to the internet to delete this suggestion.');
+    const { error, data } = await client.from('suggestions').delete().eq('id', id).select('id').single();
+    if (error || !data) throw new Error('Could not delete this suggestion. Please refresh.');
   },
 };

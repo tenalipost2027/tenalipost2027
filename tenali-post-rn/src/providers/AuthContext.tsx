@@ -72,16 +72,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const created = await AuthService.signUp(fullName, email, password);
       setUser(created);
-      await StreakService.recordLogin(created.id);
+      void StreakService.recordLogin(created.id).catch(() => console.warn('Login streak update failed.'));
       return true;
     } catch (e: any) {
       const msg = e?.message ?? String(e);
-      if (msg.includes('over_email_send_rate_limit') || msg.includes('email rate limit')) {
-        setErrorMessage(
-          'Supabase email rate limit exceeded. Turn OFF "Confirm email" in Supabase Dashboard to allow instant registration.'
-        );
-      } else {
+      if (e?.status === 429 || /rate limit/i.test(msg)) {
+        setErrorMessage('Too many attempts. Please wait a few minutes and try again.');
+      } else if (e?.code === 'user_already_exists' || /already registered/i.test(msg)) {
+        setErrorMessage('This email is already registered. Choose Sign in.');
+      } else if (/email_address_not_authorized|email not authorized|error sending/i.test(e?.code + ' ' + msg)) {
+        setErrorMessage('Email registration is temporarily unavailable. Please try Google sign-in.');
+      } else if (e?.code === 'weak_password' || e?.code === 'email_address_invalid' || msg.startsWith('Account created.')) {
         setErrorMessage(msg);
+      } else {
+        setErrorMessage('Could not create your account. Check your details and connection, then try again.');
       }
       return false;
     } finally {
