@@ -5,7 +5,7 @@ From the tenali-post-rn folder run `npm run web:local` once. Keep that terminal 
 - Open http://localhost:8082/admin.html in a laptop browser for administration.
 - Open http://localhost:8082/ for the student app.
 
-Both pages use the same local browser session. Sign out before switching accounts, or use another browser profile to test a student alongside an administrator. Localhost works on the computer running Expo. No public hosting is needed.
+Admin and student sign-ins use separate session storage keys. Localhost works on the computer running Expo. No public hosting is needed.
 
 The admin website checks the authenticated account with Supabase Auth and the project's is_admin() function. Database and storage policies remain responsible for authorizing every operation. The student navigator does not register any admin screens.
 
@@ -13,7 +13,7 @@ The admin website checks the authenticated account with Supabase Auth and the pr
 
 Run `npm run build:admin` to export the administrator site to `admin/dist`. Run `npm run build` to export the student site to `dist`. Publish each output separately at the root of its own HTTPS domain if needed later. The admin.html file in public is only a local Metro launcher.
 
-Both builds use EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY and EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID. Register the final admin origin and matching redirect in the Google web client before using Google sign-in there. Keep client secrets and service-role keys out of browser builds.
+Both builds use EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY. Only student Google sign-in needs the Google client ID. Administrators enter their Supabase email and password. Keep client secrets and service-role keys out of browser builds.
 
 ## Shared data and testing
 

@@ -11,3 +11,8 @@ const script = html.match(/src="\/(.*?\.js)"/)?.[1];
 if (!script || !fs.readFileSync(path.join(__dirname, 'dist', script), 'utf8').includes('AdminDashboard')) {
   throw new Error('Expected an independent administration bundle.');
 }
+
+const adminCode = fs.readFileSync(path.join(__dirname, 'dist', script), 'utf8');
+if (!adminCode.includes('tenali-admin-password-v1') || /accounts\.google\.com\/o\/oauth2|Continue with Google|tenali_admin_oauth_pending/.test(adminCode)) {
+  throw new Error('Admin export must use the independent password form without Google login.');
+}

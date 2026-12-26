@@ -3,12 +3,12 @@ import { AppConstants } from '../../core/constants';
 import { useAuth } from '../../providers/AuthContext';
 
 // Android gets an ID token from Google Play services. Never send an app URI to Google.
-export function useGoogleLogin(navigateAfterAuth: () => void, setLocalError: (error: string | null) => void, adminPortal: boolean) {
+export function useGoogleLogin(navigateAfterAuth: () => void, setLocalError: (error: string | null) => void) {
   const { completeGoogleSignIn, clearError } = useAuth();
   const [googleBusy, setGoogleBusy] = useState(false);
   const inProgress = useRef(false);
   const webClientId = AppConstants.googleWebClientId;
-  const hasGoogleConfig = Boolean(webClientId) && !adminPortal;
+  const hasGoogleConfig = Boolean(webClientId);
 
   const startGoogleLogin = async () => {
     if (!hasGoogleConfig || inProgress.current) return;

@@ -24,7 +24,7 @@ class SupabaseServiceClass {
     return this._isInitialized ? this._client : null;
   }
 
-  async initialize(supabaseUrl?: string, supabaseAnonKey?: string): Promise<void> {
+  async initialize(supabaseUrl?: string, supabaseAnonKey?: string, portal: 'admin' | 'student' = 'student'): Promise<void> {
     if (this._isInitialized) return;
 
     const url = (supabaseUrl ?? AppConstants.supabaseUrl).trim();
@@ -37,7 +37,8 @@ class SupabaseServiceClass {
             storage: AsyncStorage,
             autoRefreshToken: true,
             persistSession: true,
-            detectSessionInUrl: Platform.OS === 'web',
+            detectSessionInUrl: portal === 'student' && Platform.OS === 'web',
+            ...(portal === 'admin' ? { storageKey: 'tenali-admin-password-v1' } : {}),
           },
         });
         this._isInitialized = true;

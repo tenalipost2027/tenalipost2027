@@ -11,7 +11,8 @@ import { useAuth } from '../src/providers/AuthContext';
 import { SupabaseService } from '../src/services/supabaseService';
 import { DesktopAdminContext } from '../src/shared/TenaliTopAppBar';
 import { AdminSignInLayout } from '../src/features/auth/AdminSignInLayout';
-import { LoginScreen } from '../src/features/auth/LoginScreen';
+import { AdminLogin } from './AdminLogin';
+import { AppConstants } from '../src/core/constants';
 import { adminNotices } from '../src/shared/AdminControls';
 import { VideoPlayerScreen } from '../src/features/videos/VideoPlayerScreen';
 import { AdminDashboardScreen } from '../src/features/admin/AdminDashboardScreen';
@@ -43,7 +44,7 @@ const pages = [
 ] as const;
 
 const Stack = createNativeStackNavigator();
-const AdminLogin = () => <LoginScreen adminPortal />;
+
 
 function Workspace() {
   const { signOut } = useAuth();
@@ -138,7 +139,7 @@ function Gate() {
     let live = true;
     let unsubscribe: (() => void) | undefined;
     async function start() {
-      await SupabaseService.initialize();
+      await SupabaseService.initialize(undefined, undefined, 'admin');
       const client = SupabaseService.client;
       if (!client) throw new Error();
       if (!live) return;
@@ -163,7 +164,14 @@ function Gate() {
     let live = true;
     const check = async () => {
       const { data, error: authError } = await client.auth.getUser();
-      if (authError || data.user?.id !== user.id) throw new Error();
+      if (authError || data.user?.id !== user.id ||
+          data.user.email?.toLowerCase() !== AppConstants.authorizedAdminEmail.toLowerCase()) throw new Error();
+      const { data: verifiedToken, error: tokenError } = await client.auth.getClaims();
+      const claims = verifiedToken?.claims;
+      if (tokenError || claims?.sub !== user.id ||
+          !claims.amr?.some(entry => (typeof entry === 'string' ? entry : entry.method) === 'password')) {
+        throw new Error('Password sign-in required');
+      }
       const { data: allowed, error: roleError } = await client.rpc('is_admin');
       if (roleError || allowed !== true) throw new Error('denied');
       if (live) { setError(''); setVerified(user.id); }
@@ -180,9 +188,7 @@ function Gate() {
     <TouchableOpacity style={styles.action} onPress={() => window.location.reload()}><Text style={styles.label}>Retry</Text></TouchableOpacity>
     {user && <TouchableOpacity style={styles.action} onPress={signOut}><Text style={styles.label}>Sign out</Text></TouchableOpacity>}
   </View>;
-  if (ready && !user) return <NavigationContainer><Stack.Navigator screenOptions={{ headerShown: false }}>
-    <Stack.Screen name="AdminLogin" component={AdminLogin} />
-  </Stack.Navigator></NavigationContainer>;
+  if (ready && !user) return <AdminLogin />;
   if (!user || verified !== user.id) return <AdminSignInLayout title="Opening administration" description="Checking your session and administrator access."><p role="status">Connecting securely…</p></AdminSignInLayout>;
   return <AdminProvider><Workspace /></AdminProvider>;
 }

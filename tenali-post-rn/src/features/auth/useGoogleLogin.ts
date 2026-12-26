@@ -9,10 +9,10 @@ import { useAuth } from '../../providers/AuthContext';
 WebBrowser.maybeCompleteAuthSession();
 
 // Browser and iOS only. Metro resolves useGoogleLogin.android.ts on Android.
-export function useGoogleLogin(navigateAfterAuth: () => void, setLocalError: (error: string | null) => void, adminPortal: boolean) {
+export function useGoogleLogin(navigateAfterAuth: () => void, setLocalError: (error: string | null) => void) {
   const { completeGoogleSignIn, clearError } = useAuth();
   const [googleBusy, setGoogleBusy] = useState(false);
-  const hasGoogleConfig = !adminPortal && Boolean(Platform.OS === 'ios' ? AppConstants.googleIosClientId : AppConstants.googleWebClientId);
+  const hasGoogleConfig = Boolean(Platform.OS === 'ios' ? AppConstants.googleIosClientId : AppConstants.googleWebClientId);
 
   // Prepare before the tap so the browser can open the popup synchronously.
   const [nonce, setNonce] = useState<{ raw: string; hash: string } | null>(null);
@@ -48,7 +48,7 @@ export function useGoogleLogin(navigateAfterAuth: () => void, setLocalError: (er
 
   useEffect(() => {
     const finishGoogle = async () => {
-      if (adminPortal || googleResponse?.type !== 'success') return;
+      if (googleResponse?.type !== 'success') return;
       const idToken = googleResponse.params?.id_token || googleResponse.authentication?.idToken;
       if (!idToken) {
         renewNonce();
@@ -59,10 +59,6 @@ export function useGoogleLogin(navigateAfterAuth: () => void, setLocalError: (er
       setLocalError(null);
       clearError();
       try {
-        try {
-          window.localStorage.removeItem('tenali_admin_oauth_pending');
-          window.sessionStorage.removeItem('tenali_admin_oauth_nonce');
-        } catch {}
         const ok = await completeGoogleSignIn({ idToken, nonce: nonce?.raw });
         if (ok) navigateAfterAuth();
       } catch (e: any) {
@@ -76,7 +72,6 @@ export function useGoogleLogin(navigateAfterAuth: () => void, setLocalError: (er
   }, [googleResponse]);
 
   const startGoogleLogin = async () => {
-    if (adminPortal) return;
     setLocalError(null);
     clearError();
     if (!googleRequest || (Platform.OS === 'web' && (!nonce || googleRequest.extraParams.nonce !== nonce.hash))) {
@@ -87,13 +82,11 @@ export function useGoogleLogin(navigateAfterAuth: () => void, setLocalError: (er
       setGoogleBusy(true);
       const result = await promptGoogleAsync();
       if (result.type !== 'success') {
-        try { window.localStorage.removeItem('tenali_admin_oauth_pending'); } catch {}
         renewNonce();
         setGoogleBusy(false);
       }
       if (result.type === 'error') setLocalError('Google sign-in failed. Please try again.');
     } catch {
-      try { window.localStorage.removeItem('tenali_admin_oauth_pending'); } catch {}
       renewNonce();
       setGoogleBusy(false);
       setLocalError('Could not open Google sign-in. Please try again.');
