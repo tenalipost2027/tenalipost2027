@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { QuestionPalette } from '../../shared/QuestionPalette';
 import { AppColors, AppStyles } from '../../core/theme';
 import { useMcq } from '../../providers/McqContext';
 import { useAuth } from '../../providers/AuthContext';
@@ -193,7 +194,6 @@ export const McqPracticeScreen: React.FC = () => {
       </ScrollView>
 
       {/* Bottom Sticky Bar matching reference UI */}
-      <SafeAreaView edges={['bottom']} style={styles.navSafeArea}>
       <View style={styles.navBar}>
         <TouchableOpacity
           style={[styles.navGhostBtn, currentIndex === 0 && { opacity: 0.4 }]}
@@ -223,95 +223,57 @@ export const McqPracticeScreen: React.FC = () => {
           </TouchableOpacity>
         )}
       </View>
-      </SafeAreaView>
 
-      {/* Question Palette Modal matching reference UI */}
-      <Modal visible={paletteOpen} transparent animationType="slide">
-        <View style={styles.sheetBackdrop}>
-          <View style={styles.sheetCard}>
-            <View style={styles.sheetHandle} />
-            <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>
-                Questions{' '}
-                <Text style={styles.sheetSubCount}>
-                  {answeredCount}/{questions.length} answered
-                </Text>
-              </Text>
-              <TouchableOpacity style={styles.closeBtn} onPress={() => setPaletteOpen(false)}>
-                <Ionicons name="close" size={18} color={AppColors.primaryNavy} />
-              </TouchableOpacity>
-            </View>
+      <QuestionPalette
+        visible={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        total={questions.length}
+        title="Questions"
+        subtitle={`${answeredCount}/${questions.length} answered`}
+        answered={answeredCount}
+        legend={[
+          { color: AppColors.successGreen, label: 'Correct' },
+          { color: AppColors.errorRed, label: 'Incorrect' },
+          { color: AppColors.goldBorder, label: 'Current' },
+          { color: AppColors.textMuted, label: 'Pending' },
+        ]}
+        onReview={openSummary}
+      >
+        {questions.map((q, idx) => {
+          const chosen = userAnswers[idx];
+          const isCurrent = idx === currentIndex;
+          const isCorrect =
+            chosen && chosen.toUpperCase() === (q.correctOption || '').toUpperCase();
+          const isWrong = chosen && !isCorrect;
 
-            <View style={styles.legendRow}>
-              <View style={styles.legendItem}>
-                <View style={[styles.dot, { backgroundColor: AppColors.successGreen }]} />
-                <Text style={styles.legendText}>Correct</Text>
-              </View>
-              <View style={styles.legendItem}>
-                <View style={[styles.dot, { backgroundColor: AppColors.errorRed }]} />
-                <Text style={styles.legendText}>Incorrect</Text>
-              </View>
-              <View style={styles.legendItem}>
-                <View style={[styles.dot, { backgroundColor: AppColors.goldBorder }]} />
-                <Text style={styles.legendText}>Current</Text>
-              </View>
-              <View style={styles.legendItem}>
-                <View style={[styles.dot, { backgroundColor: AppColors.textMuted }]} />
-                <Text style={styles.legendText}>Pending</Text>
-              </View>
-            </View>
-
-            <ScrollView style={{ maxHeight: 280 }}>
-              <View style={styles.paletteGrid}>
-                {questions.map((q, idx) => {
-                  const chosen = userAnswers[idx];
-                  const isCurrent = idx === currentIndex;
-                  const isCorrect =
-                    chosen && chosen.toUpperCase() === (q.correctOption || '').toUpperCase();
-                  const isWrong = chosen && !isCorrect;
-
-                  return (
-                    <TouchableOpacity
-                      key={q.id || idx}
-                      style={[
-                        styles.gridCell,
-                        isCorrect && { backgroundColor: AppColors.successGreenBg, borderColor: AppColors.successGreen },
-                        isWrong && { backgroundColor: AppColors.errorRedBg, borderColor: AppColors.errorRed },
-                        isCurrent && { borderColor: AppColors.goldBorder, borderWidth: 2 },
-                      ]}
-                      onPress={() => {
-                        goToQuestion(idx);
-                        setPaletteOpen(false);
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.gridCellText,
-                          isCorrect && { color: AppColors.successGreen },
-                          isWrong && { color: AppColors.errorRed },
-                          isCurrent && { color: AppColors.primaryNavy, fontWeight: '600' },
-                        ]}
-                      >
-                        {idx + 1}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </ScrollView>
-
+          return (
             <TouchableOpacity
-              style={styles.submitFullBtn}
-              onPress={openSummary}
+              key={q.id || idx}
+              style={[
+                styles.gridCell,
+                isCorrect && { backgroundColor: AppColors.successGreenBg, borderColor: AppColors.successGreen },
+                isWrong && { backgroundColor: AppColors.errorRedBg, borderColor: AppColors.errorRed },
+                isCurrent && { borderColor: AppColors.goldBorder, borderWidth: 2 },
+              ]}
+              onPress={() => {
+                goToQuestion(idx);
+                setPaletteOpen(false);
+              }}
             >
-              <Ionicons name="paper-plane-outline" size={16} color="#fff" />
-              <Text style={styles.submitFullText}>
-                Review & Submit Test ({answeredCount}/{questions.length})
+              <Text
+                style={[
+                  styles.gridCellText,
+                  isCorrect && { color: AppColors.successGreen },
+                  isWrong && { color: AppColors.errorRed },
+                  isCurrent && { color: AppColors.primaryNavy, fontWeight: '600' },
+                ]}
+              >
+                {idx + 1}
               </Text>
             </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+          );
+        })}
+      </QuestionPalette>
 
       {/* Test Summary Modal */}
       <Modal visible={summaryOpen} transparent animationType="fade">
@@ -451,7 +413,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: AppColors.borderSubtle,
   },
-  navSafeArea: { backgroundColor: AppColors.surfaceWhite },
   navGhostBtn: {
     flex: 1,
     paddingVertical: 11,
@@ -482,41 +443,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   navNextText: { fontSize: 13, fontWeight: '600', color: AppColors.surfaceWhite },
-  sheetBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
-    justifyContent: 'flex-end',
-  },
-  sheetCard: {
-    backgroundColor: AppColors.surfaceWhite,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    padding: 18,
-    gap: 14,
-  },
-  sheetHandle: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: AppColors.borderSubtle,
-    alignSelf: 'center',
-  },
-  sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sheetTitle: { fontSize: 16, fontWeight: '600', color: AppColors.primaryNavy },
-  sheetSubCount: { fontSize: 13, fontWeight: '400', color: AppColors.textSecondary },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: AppColors.surfaceCream,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  legendText: { fontSize: 12, color: AppColors.textSecondary },
-  paletteGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingVertical: 4 },
   gridCell: {
     width: 48,
     height: 44,
@@ -528,16 +454,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   gridCellText: { fontSize: 14, fontWeight: '500', color: AppColors.textPrimary },
-  submitFullBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: AppColors.primaryNavy,
-    paddingVertical: 14,
-    borderRadius: 12,
-  },
-  submitFullText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   summaryBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.5)',
