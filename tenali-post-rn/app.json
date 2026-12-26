@@ -4,7 +4,7 @@
     "owner": "venkatabalaji07s-team",
     "slug": "tenalipost",
     "scheme": "tenalipost",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/images/app_icon.png",
     "userInterfaceStyle": "light",
@@ -24,7 +24,7 @@
         "backgroundColor": "#FFFFFF"
       },
       "package": "com.tenaliexam.tenalipost",
-      "versionCode": 2,
+      "versionCode": 3,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.READ_MEDIA_IMAGES",
@@ -50,7 +50,7 @@
         }
       ]
     ],
-    "runtimeVersion": "1.0.1",
+    "runtimeVersion": "1.0.2",
     "updates": {
       "url": "https://u.expo.dev/a4424339-4065-4c24-9839-349ec34cddc2"
     }

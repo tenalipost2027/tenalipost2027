@@ -153,7 +153,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const profile = await AuthService.signInWithGoogleProfile(googleUser);
       setUser(profile);
-      await StreakService.recordLogin(profile.id);
+      void StreakService.recordLogin(profile.id).catch(() => console.warn('Login streak update failed.'));
       return true;
     } catch (e: any) {
       setErrorMessage(e?.message ?? String(e));

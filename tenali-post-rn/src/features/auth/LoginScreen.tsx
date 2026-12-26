@@ -17,7 +17,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import * as Crypto from 'expo-crypto';
 import * as Google from 'expo-auth-session/providers/google';
-import { makeRedirectUri } from 'expo-auth-session';
 import { AppColors, AppStyles } from '../../core/theme';
 import { AppConstants } from '../../core/constants';
 import { LogoHeader } from '../../shared/LogoHeader';
@@ -75,7 +74,7 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
 
   const hasGoogleConfig =
     Platform.OS === 'android'
-      ? Boolean(AppConstants.googleAndroidClientId)
+      ? Boolean(AppConstants.googleWebClientId)
       : Platform.OS === 'ios'
       ? Boolean(AppConstants.googleIosClientId)
       : Boolean(AppConstants.googleWebClientId);
@@ -104,9 +103,7 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
   };
 
   const [googleRequest, googleResponse, promptGoogleAsync] = Google.useIdTokenAuthRequest({
-    redirectUri: Platform.OS === 'web'
-      ? (adminPortal ? window.location.origin : undefined)
-      : makeRedirectUri({ scheme: 'tenalipost', path: 'oauthredirect' }),
+    redirectUri: adminPortal && Platform.OS === 'web' ? window.location.origin : undefined,
     webClientId: AppConstants.googleWebClientId || 'unconfigured-web-client-id',
     androidClientId: AppConstants.googleAndroidClientId || 'unconfigured-android-client-id',
     iosClientId: AppConstants.googleIosClientId || 'unconfigured-ios-client-id',
@@ -115,29 +112,10 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
     extraParams: nonce ? { nonce: nonce.hash } : undefined,
   });
 
-  useEffect(() => {
-    if (!adminPortal || Platform.OS !== 'web' || typeof window === 'undefined') return;
-    const hash = window.location.hash || '';
-    if (!hash.includes('id_token=')) return;
-    const params = new URLSearchParams(hash.replace(/^#/, ''));
-    const idToken = params.get('id_token');
-    if (!idToken) return;
-    let storedNonce: string | undefined;
-    try {
-      storedNonce = window.sessionStorage.getItem('tenali_admin_oauth_nonce') || undefined;
-      window.sessionStorage.removeItem('tenali_admin_oauth_nonce');
-      window.localStorage.removeItem('tenali_admin_oauth_pending');
-    } catch {}
-    window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    setGoogleBusy(true);
-    completeGoogleSignIn({ idToken, nonce: storedNonce })
-      .catch((e: any) => setLocalError(e?.message ?? String(e)))
-      .finally(() => setGoogleBusy(false));
-  }, [adminPortal]);
 
   useEffect(() => {
     const finishGoogle = async () => {
-      if (googleResponse?.type !== 'success') return;
+      if (adminPortal || Platform.OS === 'android' || googleResponse?.type !== 'success') return;
       const idToken = googleResponse.params?.id_token || googleResponse.authentication?.idToken;
       if (!idToken) {
         renewNonce();
@@ -332,7 +310,7 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
               )}
             </TouchableOpacity>
 
-            {googleDisabled || !hasGoogleConfig ? (
+            {adminPortal ? null : googleDisabled || !hasGoogleConfig ? (
               <Text style={styles.heroSubtitle}>{googleUnavailable}</Text>
             ) : <>
             <View style={styles.orRow}>
@@ -347,17 +325,33 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
               onPress={async () => {
                 setLocalError(null);
                 clearError();
+                if (Platform.OS === 'android') {
+                  setGoogleBusy(true);
+                  try {
+                    const { GoogleSignin, isSuccessResponse } = await import('@react-native-google-signin/google-signin');
+                    GoogleSignin.configure({ webClientId: AppConstants.googleWebClientId });
+                    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+                    if (GoogleSignin.hasPreviousSignIn()) await GoogleSignin.signOut();
+                    const result = await GoogleSignin.signIn();
+                    if (!isSuccessResponse(result)) return;
+                    const idToken = result.data.idToken;
+                    if (!idToken) {
+                      setLocalError('Google did not return an identity token.');
+                      return;
+                    }
+                    if (await completeGoogleSignIn({ idToken })) navigateAfterAuth();
+                  } catch (error: any) {
+                    setLocalError('Google sign-in failed. Check Google Play services and try again. Code: ' + (error?.code ?? 'unknown'));
+                  } finally {
+                    setGoogleBusy(false);
+                  }
+                  return;
+                }
                 if (!googleRequest || (Platform.OS === 'web' && (!nonce || googleRequest.extraParams.nonce !== nonce.hash))) {
                   setLocalError('Google Sign-In is still initializing. Please try again.');
                   return;
                 }
                 try {
-                  if (adminPortal && Platform.OS === 'web' && typeof window !== 'undefined') {
-                    try {
-                      if (nonce?.raw) window.sessionStorage.setItem('tenali_admin_oauth_nonce', nonce.raw);
-                      window.localStorage.setItem('tenali_admin_oauth_pending', String(Date.now()));
-                    } catch {}
-                  }
                   setGoogleBusy(true);
                   const result = await promptGoogleAsync();
                   if (result.type !== 'success') {
