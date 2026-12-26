@@ -17,7 +17,6 @@ interface AuthContextValue {
   signUp: (fullName: string, email: string, password: string) => Promise<boolean>;
   updateProfile: (fullName: string, phoneNumber: string, location: string) => Promise<boolean>;
   resetPasswordForEmail: (email: string) => Promise<boolean>;
-  signInWithGoogle: (redirectTo?: string) => Promise<string | null>;
   completeGoogleSignIn: (googleUser: { idToken: string; nonce?: string }) => Promise<boolean>;
   signOut: () => Promise<void>;
 }
@@ -134,19 +133,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const signInWithGoogle = async (redirectTo?: string) => {
-    setIsLoading(true);
-    setErrorMessage(null);
-    try {
-      return await AuthService.signInWithGoogle(redirectTo);
-    } catch (e: any) {
-      setErrorMessage(e?.message ?? String(e));
-      return null;
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   const completeGoogleSignIn = async (googleUser: { idToken: string; nonce?: string }) => {
     setIsLoading(true);
     setErrorMessage(null);
@@ -189,7 +175,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signUp,
         updateProfile,
         resetPasswordForEmail,
-        signInWithGoogle,
         completeGoogleSignIn,
         signOut,
       }}

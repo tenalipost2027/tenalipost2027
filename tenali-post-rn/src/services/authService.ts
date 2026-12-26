@@ -220,19 +220,6 @@ class AuthServiceClass {
     if (error) throw error;
   }
 
-  async signInWithGoogle(redirectTo?: string): Promise<string | null> {
-    const client = SupabaseService.client;
-    if (!client) {
-      throw new Error('Authentication service is unavailable.');
-    }
-    const { data, error } = await client.auth.signInWithOAuth({
-      provider: 'google',
-      options: redirectTo ? { redirectTo } : undefined,
-    });
-    if (error) throw error;
-    return data?.url ?? null;
-  }
-
   async signInWithGoogleProfile(googleUser: { idToken: string; nonce?: string }): Promise<UserProfile> {
     const client = SupabaseService.client;
     if (!client || !googleUser.idToken) throw new Error('Google identity token and Supabase are required.');

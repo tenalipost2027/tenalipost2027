@@ -14,9 +14,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import * as WebBrowser from 'expo-web-browser';
-import * as Crypto from 'expo-crypto';
-import * as Google from 'expo-auth-session/providers/google';
+import { nativeApplicationVersion, nativeBuildVersion } from 'expo-application';
+import { useGoogleLogin } from './useGoogleLogin';
 import { AppColors, AppStyles } from '../../core/theme';
 import { AppConstants } from '../../core/constants';
 import { LogoHeader } from '../../shared/LogoHeader';
@@ -25,14 +24,11 @@ import { isProfileComplete } from '../../models';
 import { AuthService } from '../../services/authService';
 import { AdminSignInLayout } from './AdminSignInLayout';
 
-WebBrowser.maybeCompleteAuthSession();
-
 export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal = false }) => {
   const navigation = useNavigation<any>();
   const {
     signInWithPassword,
     signUp,
-    completeGoogleSignIn,
     isLoading,
     errorMessage,
     clearError,
@@ -44,7 +40,6 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
-  const [googleBusy, setGoogleBusy] = useState(false);
   const [googleDisabled, setGoogleDisabled] = useState(false);
 
   useEffect(() => {
@@ -71,76 +66,6 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
       if (Platform.OS === 'web') window.removeEventListener('focus', checkProvider);
     };
   }, []);
-
-  const hasGoogleConfig =
-    Platform.OS === 'android'
-      ? Boolean(AppConstants.googleWebClientId)
-      : Platform.OS === 'ios'
-      ? Boolean(AppConstants.googleIosClientId)
-      : Boolean(AppConstants.googleWebClientId);
-
-  // Prepare before the tap so the browser can open the popup synchronously.
-  const [nonce, setNonce] = useState<{ raw: string; hash: string } | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (Platform.OS !== 'web' || !hasGoogleConfig) return;
-    let active = true;
-    const prepare = async () => {
-      const raw = Crypto.randomUUID();
-      const hash = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, raw);
-      if (active) setNonce({ raw, hash });
-    };
-    prepare().catch(() => {
-      if (active) setLocalError('Google sign-in requires a secure browser connection.');
-    });
-    return () => { active = false; };
-  }, [attempt, hasGoogleConfig]);
-
-  const renewNonce = () => {
-    if (Platform.OS !== 'web') return;
-    setNonce(null);
-    setAttempt(previous => previous + 1);
-  };
-
-  const [googleRequest, googleResponse, promptGoogleAsync] = Google.useIdTokenAuthRequest({
-    redirectUri: adminPortal && Platform.OS === 'web' ? window.location.origin : undefined,
-    webClientId: AppConstants.googleWebClientId || 'unconfigured-web-client-id',
-    androidClientId: AppConstants.googleAndroidClientId || 'unconfigured-android-client-id',
-    iosClientId: AppConstants.googleIosClientId || 'unconfigured-ios-client-id',
-    scopes: ['openid', 'profile', 'email'],
-    selectAccount: true,
-    extraParams: nonce ? { nonce: nonce.hash } : undefined,
-  });
-
-
-  useEffect(() => {
-    const finishGoogle = async () => {
-      if (adminPortal || Platform.OS === 'android' || googleResponse?.type !== 'success') return;
-      const idToken = googleResponse.params?.id_token || googleResponse.authentication?.idToken;
-      if (!idToken) {
-        renewNonce();
-        setLocalError('Google sign-in did not return an identity token.');
-        return;
-      }
-      setGoogleBusy(true);
-      setLocalError(null);
-      clearError();
-      try {
-        try {
-          window.localStorage.removeItem('tenali_admin_oauth_pending');
-          window.sessionStorage.removeItem('tenali_admin_oauth_nonce');
-        } catch {}
-        const ok = await completeGoogleSignIn({ idToken, nonce: nonce?.raw });
-        if (ok) navigateAfterAuth();
-      } catch (e: any) {
-        setLocalError(e?.message ?? String(e));
-      } finally {
-        renewNonce();
-        setGoogleBusy(false);
-      }
-    };
-    finishGoogle();
-  }, [googleResponse]);
 
   const navigateAfterAuth = () => {
     if (adminPortal) return;
@@ -185,14 +110,7 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
     }
   };
 
-  const handleQuickLogin = async (presetEmail: string, presetPassword: string) => {
-    setEmail(presetEmail);
-    setPassword(presetPassword);
-    setLocalError(null);
-    clearError();
-    const ok = await signInWithPassword(presetEmail, presetPassword);
-    if (ok) navigateAfterAuth();
-  };
+  const { googleBusy, hasGoogleConfig, startGoogleLogin } = useGoogleLogin(navigateAfterAuth, setLocalError, adminPortal);
 
   const googleUnavailable = adminPortal ? 'Use your administrator email and password.' : 'Google sign-in is unavailable. Use your email and password or register with email.';
   const displayedError = localError || (/provider .*is not enabled/i.test(errorMessage ?? '') ? googleUnavailable : errorMessage);
@@ -322,51 +240,7 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
             <TouchableOpacity
               style={[styles.googleBtn, (isLoading || googleBusy) && { opacity: 0.7 }]}
               disabled={isLoading || googleBusy}
-              onPress={async () => {
-                setLocalError(null);
-                clearError();
-                if (Platform.OS === 'android') {
-                  setGoogleBusy(true);
-                  try {
-                    const { GoogleSignin, isSuccessResponse } = await import('@react-native-google-signin/google-signin');
-                    GoogleSignin.configure({ webClientId: AppConstants.googleWebClientId });
-                    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-                    if (GoogleSignin.hasPreviousSignIn()) await GoogleSignin.signOut();
-                    const result = await GoogleSignin.signIn();
-                    if (!isSuccessResponse(result)) return;
-                    const idToken = result.data.idToken;
-                    if (!idToken) {
-                      setLocalError('Google did not return an identity token.');
-                      return;
-                    }
-                    if (await completeGoogleSignIn({ idToken })) navigateAfterAuth();
-                  } catch (error: any) {
-                    setLocalError('Google sign-in failed. Check Google Play services and try again. Code: ' + (error?.code ?? 'unknown'));
-                  } finally {
-                    setGoogleBusy(false);
-                  }
-                  return;
-                }
-                if (!googleRequest || (Platform.OS === 'web' && (!nonce || googleRequest.extraParams.nonce !== nonce.hash))) {
-                  setLocalError('Google Sign-In is still initializing. Please try again.');
-                  return;
-                }
-                try {
-                  setGoogleBusy(true);
-                  const result = await promptGoogleAsync();
-                  if (result.type !== 'success') {
-                    try { window.localStorage.removeItem('tenali_admin_oauth_pending'); } catch {}
-                    renewNonce();
-                    setGoogleBusy(false);
-                  }
-                  if (result.type === 'error') setLocalError('Google sign-in failed. Please try again.');
-                } catch {
-                  try { window.localStorage.removeItem('tenali_admin_oauth_pending'); } catch {}
-                  renewNonce();
-                  setGoogleBusy(false);
-                  setLocalError('Could not open Google sign-in. Please try again.');
-                }
-              }}
+              onPress={startGoogleLogin}
             >
               {googleBusy ? (
                 <ActivityIndicator size="small" color="#DB4437" />
@@ -381,6 +255,11 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
                 Continue with Google
               </Text>
             </TouchableOpacity>
+            {Platform.OS === 'android' && (
+              <Text style={{ textAlign: 'center', color: AppColors.textSecondary, fontSize: 13 }}>
+                Android {nativeApplicationVersion} ({nativeBuildVersion}) · Native sign-in A2
+              </Text>
+            )}
             </>}
           </View>
   );
