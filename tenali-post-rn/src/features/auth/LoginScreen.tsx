@@ -106,7 +106,7 @@ export const LoginScreen: React.FC<{ adminPortal?: boolean }> = ({ adminPortal =
   const [googleRequest, googleResponse, promptGoogleAsync] = Google.useIdTokenAuthRequest({
     redirectUri: Platform.OS === 'web'
       ? (adminPortal ? window.location.origin : undefined)
-      : makeRedirectUri({ scheme: 'tenalipost' }),
+      : makeRedirectUri({ scheme: 'tenalipost', path: 'oauthredirect' }),
     webClientId: AppConstants.googleWebClientId || 'unconfigured-web-client-id',
     androidClientId: AppConstants.googleAndroidClientId || 'unconfigured-android-client-id',
     iosClientId: AppConstants.googleIosClientId || 'unconfigured-ios-client-id',

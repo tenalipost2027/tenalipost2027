@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,6 +15,7 @@ import { useMcq } from '../../providers/McqContext';
 import { useAuth } from '../../providers/AuthContext';
 import { StreakService } from '../../services/streakService';
 import { getOptionText } from '../../models';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export const McqPracticeScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -193,6 +193,7 @@ export const McqPracticeScreen: React.FC = () => {
       </ScrollView>
 
       {/* Bottom Sticky Bar matching reference UI */}
+      <SafeAreaView edges={['bottom']} style={styles.navSafeArea}>
       <View style={styles.navBar}>
         <TouchableOpacity
           style={[styles.navGhostBtn, currentIndex === 0 && { opacity: 0.4 }]}
@@ -222,6 +223,7 @@ export const McqPracticeScreen: React.FC = () => {
           </TouchableOpacity>
         )}
       </View>
+      </SafeAreaView>
 
       {/* Question Palette Modal matching reference UI */}
       <Modal visible={paletteOpen} transparent animationType="slide">
@@ -449,6 +451,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: AppColors.borderSubtle,
   },
+  navSafeArea: { backgroundColor: AppColors.surfaceWhite },
   navGhostBtn: {
     flex: 1,
     paddingVertical: 11,

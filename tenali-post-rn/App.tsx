@@ -18,6 +18,7 @@ import { SplashScreen } from './src/features/splash/SplashScreen';
 import { LoginScreen } from './src/features/auth/LoginScreen';
 import { ProfileCompletionScreen } from './src/features/profile/ProfileCompletionScreen';
 import { MainNavScreen } from './src/features/navigation/MainNavScreen';
+import { MaintenanceScreen } from './src/features/maintenance/MaintenanceScreen';
 import { PrivacyScreen } from './src/features/profile/PrivacyScreen';
 import { DeleteAccountScreen } from './src/features/profile/DeleteAccountScreen';
 import { ProfileScreen } from './src/features/profile/ProfileScreen';
@@ -208,6 +209,7 @@ export default function App() {
             <Stack.Screen name="Login" component={LoginScreen} />
             <Stack.Screen name="ProfileCompletion" component={GuardedProfileCompletion} />
             <Stack.Screen name="MainNav" component={GuardedMainNav} />
+            <Stack.Screen name="Maintenance" component={MaintenanceScreen} />
             <Stack.Screen name="Profile" component={GuardedProfile} />
             <Stack.Screen name="Privacy" component={PrivacyScreen} />
             <Stack.Screen name="DeleteAccount" component={GuardedDeleteAccount} />

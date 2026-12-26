@@ -36,7 +36,7 @@ interface LmsAdminContextValue {
   activeLiveTestsCount: number;
   totalLiveTestSubmissionsCount: number;
   loadOverview: () => Promise<void>;
-  loadPublicSettings: () => Promise<void>;
+  loadPublicSettings: () => Promise<LmsSettings>;
   toggleMcqEnabled: (enabled: boolean) => Promise<void>;
   toggleLiveTestEnabled: (enabled: boolean) => Promise<void>;
   updateSettings: (next: LmsSettings) => Promise<void>;
@@ -191,11 +191,13 @@ export const LmsAdminProvider: React.FC<{ children: React.ReactNode }> = ({
     });
   }, []);
 
-  const loadPublicSettings = async () => {
+  const loadPublicSettings = async (): Promise<LmsSettings> => {
     try {
-      setSettings(await LmsAdminService.getSettings());
+      const next = await LmsAdminService.getSettings();
+      setSettings(next);
+      return next;
     } catch {
-      // ignore
+      return settings;
     }
   };
 

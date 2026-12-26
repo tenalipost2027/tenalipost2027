@@ -32,7 +32,7 @@ export const SplashScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { width } = useWindowDimensions();
   const { restoreSession, isAuthenticated, needsProfileCompletion } = useAuth();
-  const { loadPublicSettings } = useLmsAdmin();
+  const { settings, loadPublicSettings } = useLmsAdmin();
 
   const introAnim = useRef(new Animated.Value(0)).current;
   const bgScaleAnim = useRef(new Animated.Value(1.04)).current;
@@ -86,6 +86,11 @@ export const SplashScreen: React.FC = () => {
       const authed = AuthService.isAuthenticated;
       const needsCompletion = authed && !isProfileComplete(AuthService.currentUser);
       if (authed) {
+        const publicSettings = await loadPublicSettings();
+        if (publicSettings.maintenanceMode && !AuthService.isAdmin) {
+          navigation.reset({ index: 0, routes: [{ name: 'Maintenance' }] });
+          return;
+        }
         if (needsCompletion) {
           navigation.reset({ index: 0, routes: [{ name: 'ProfileCompletion' }] });
         } else {
