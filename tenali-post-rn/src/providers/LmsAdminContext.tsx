@@ -120,8 +120,9 @@ interface LmsAdminContextValue {
 
 const LmsAdminContext = createContext<LmsAdminContextValue | null>(null);
 
-export const LmsAdminProvider: React.FC<{ children: React.ReactNode }> = ({
+export const LmsAdminProvider: React.FC<{ children: React.ReactNode; adminMode?: boolean }> = ({
   children,
+  adminMode = false,
 }) => {
   const [settings, setSettings] = useState<LmsSettings>(defaultLmsSettings);
   const [auditLogs, setAuditLogs] = useState<LmsAuditLog[]>([]);
@@ -154,8 +155,8 @@ export const LmsAdminProvider: React.FC<{ children: React.ReactNode }> = ({
         LmsAdminService.getLiveTests(),
         LmsAdminService.getNoteFolders(),
         LmsAdminService.getNotes(),
-        LmsAdminService.getStudentsDirectory(),
-        LmsAdminService.getAuditLogs(),
+        adminMode ? LmsAdminService.getStudentsDirectory() : Promise.resolve<LmsStudentSummary[]>([]),
+        adminMode ? LmsAdminService.getAuditLogs() : Promise.resolve<LmsAuditLog[]>([]),
       ]);
       setSettings(s);
       setTopics(t);
@@ -164,8 +165,10 @@ export const LmsAdminProvider: React.FC<{ children: React.ReactNode }> = ({
       setLiveTests(lt);
       setNoteFolders(nf);
       setNotes(n);
-      setStudents(stu);
-      setAuditLogs(logs);
+      if (adminMode) {
+        setStudents(stu);
+        setAuditLogs(logs);
+      }
     } catch (e: any) {
       setErrorMessage(e?.message ?? String(e));
     } finally {
@@ -176,20 +179,42 @@ export const LmsAdminProvider: React.FC<{ children: React.ReactNode }> = ({
   const syncingRef = useRef(false);
 
   useEffect(() => {
-    loadOverview();
+    if (adminMode) {
+      loadOverview();
+    } else {
+      void loadPublicSettings();
+    }
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     return DataSync.subscribe((topic) => {
       if (syncingRef.current) return;
-      if (topic === 'videos') return;
+      if (topic === 'videos' || topic === 'announcements') return;
       if (refreshTimer) clearTimeout(refreshTimer);
       refreshTimer = setTimeout(() => {
         syncingRef.current = true;
-        loadOverview().finally(() => {
+        const job = adminMode
+          ? loadOverview()
+          : topic === 'mcq'
+          ? Promise.all([LmsAdminService.getTopics(), LmsAdminService.getMediums()]).then(([t, m]) => {
+              setTopics(t);
+              setMediums(m);
+            })
+          : topic === 'liveTests'
+          ? Promise.all([LmsAdminService.getLiveTestFolders(), LmsAdminService.getLiveTests()]).then(([ltf, lt]) => {
+              setLiveTestFolders(ltf);
+              setLiveTests(lt);
+            })
+          : topic === 'notes'
+          ? Promise.all([LmsAdminService.getNoteFolders(), LmsAdminService.getNotes()]).then(([nf, n]) => {
+              setNoteFolders(nf);
+              setNotes(n);
+            })
+          : loadPublicSettings();
+        Promise.resolve(job).catch(() => {}).finally(() => {
           syncingRef.current = false;
         });
       }, 350);
     });
-  }, []);
+  }, [adminMode]);
 
   const loadPublicSettings = async (): Promise<LmsSettings> => {
     try {

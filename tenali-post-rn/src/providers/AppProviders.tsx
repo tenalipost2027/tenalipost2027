@@ -35,7 +35,13 @@ const TABLE_TOPIC_MAP: Array<[string, DataSyncTopic]> = [
 
 const LiveSyncBridge: React.FC = () => {
   useEffect(() => {
+    let lastResumeEmitAt = Date.now();
+    let realtimeSubscribed = false;
+
     const refreshLocalAndNotify = async (topic: DataSyncTopic = 'all') => {
+      const now = Date.now();
+      if (topic === 'all' && now - lastResumeEmitAt < 60_000) return;
+      lastResumeEmitAt = now;
       await Promise.all([
         AdminService.reloadFromStorage(),
         LmsAdminService.reloadFromStorage(),
@@ -58,12 +64,20 @@ const LiveSyncBridge: React.FC = () => {
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
 
+    // Only poll as a 5-minute fallback when Realtime is disconnected.
     let refreshing = false;
-    const poll = setInterval(async () => {
-      if (refreshing || AppState.currentState === 'background' || (Platform.OS === 'web' && document.visibilityState === 'hidden')) return;
+    const poll = setInterval(() => {
+      if (
+        realtimeSubscribed ||
+        refreshing ||
+        AppState.currentState === 'background' ||
+        (Platform.OS === 'web' && document.visibilityState === 'hidden')
+      ) {
+        return;
+      }
       refreshing = true;
       try { DataSync.emit('all'); } finally { refreshing = false; }
-    }, 30000);
+    }, 300_000);
 
     let channel: any = null;
     let attachedClient: any = null;
@@ -86,7 +100,9 @@ const LiveSyncBridge: React.FC = () => {
             }
           );
         }
-        channel.subscribe();
+        channel.subscribe((status: string) => {
+          realtimeSubscribed = status === 'SUBSCRIBED';
+        });
         if (retryTimer) {
           clearInterval(retryTimer);
           retryTimer = null;
@@ -135,13 +151,16 @@ const LiveSyncBridge: React.FC = () => {
   return null;
 };
 
-export const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const AppProviders: React.FC<{ children: React.ReactNode; adminMode?: boolean }> = ({
+  children,
+  adminMode = false,
+}) => {
   return (
     <AuthProvider>
       <McqProvider>
         <LiveTestProvider>
           <NotificationProvider>
-              <LmsAdminProvider>
+              <LmsAdminProvider adminMode={adminMode}>
                 <LiveSyncBridge />
                 {children}
               </LmsAdminProvider>

@@ -196,7 +196,7 @@ function Gate() {
 export default function AdminApp() {
   const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
   if (!fontsLoaded && !fontError) return <AdminSignInLayout title="Opening administration" description="Preparing your workspace."><p role="status">Loading…</p></AdminSignInLayout>;
-  return <SafeAreaProvider><AppProviders><Gate /></AppProviders></SafeAreaProvider>;
+  return <SafeAreaProvider><AppProviders adminMode><Gate /></AppProviders></SafeAreaProvider>;
 }
 
 const styles = StyleSheet.create({

@@ -64,7 +64,7 @@ export const AdminSuggestionsScreen: React.FC = () => {
     const refresh = () => {
       if (typeof document === 'undefined' || !document.hidden) void load(true);
     };
-    const timer = setInterval(refresh, 15000);
+    const timer = setInterval(refresh, 60000);
     if (Platform.OS === 'web') window.addEventListener('focus', refresh);
     return () => {
       latest.current++;

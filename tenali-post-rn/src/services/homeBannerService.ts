@@ -204,14 +204,6 @@ export const HomeBannerService = {
     }
 
     if (uploadError) {
-      if (isFallbackableError(uploadError)) {
-        console.warn('[HomeBannerService] Storage upload fallback:', uploadError.message);
-        const fallbackUrl = await toDataUrl(params);
-        return {
-          imageUrl: fallbackUrl,
-          storagePath: '',
-        };
-      }
       throw new Error(uploadError.message || 'Failed to upload image to home-banners bucket.');
     }
 
