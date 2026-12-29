@@ -27,6 +27,7 @@ export const LoginScreen: React.FC = () => {
   const {
     signInWithPassword,
     signUp,
+    resetPasswordForEmail,
     isLoading,
     errorMessage,
     clearError,
@@ -38,6 +39,8 @@ export const LoginScreen: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [resetMessage, setResetMessage] = useState<string | null>(null);
+  const [resetBusy, setResetBusy] = useState(false);
   const [googleDisabled, setGoogleDisabled] = useState(false);
 
   useEffect(() => {
@@ -75,8 +78,9 @@ export const LoginScreen: React.FC = () => {
   };
 
   const handleSubmit = async () => {
-    if (isLoading || googleBusy) return;
+    if (isLoading || googleBusy || resetBusy) return;
     setLocalError(null);
+    setResetMessage(null);
     clearError();
 
     if (isSignUp && !fullName.trim()) {
@@ -101,6 +105,27 @@ export const LoginScreen: React.FC = () => {
     }
   };
 
+  const handleForgotPassword = async () => {
+    if (isLoading || googleBusy || resetBusy) return;
+    setLocalError(null);
+    setResetMessage(null);
+    clearError();
+    const targetEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+      setLocalError('Enter your registered email address above, then tap Forgot password.');
+      return;
+    }
+    setResetBusy(true);
+    try {
+      const ok = await resetPasswordForEmail(targetEmail);
+      if (ok) {
+        setResetMessage('Password reset email sent. Check your inbox (and spam folder).');
+      }
+    } finally {
+      setResetBusy(false);
+    }
+  };
+
   const { googleBusy, hasGoogleConfig, startGoogleLogin } = useGoogleLogin(navigateAfterAuth, setLocalError);
 
   const canUseGoogle = hasGoogleConfig && !googleDisabled;
@@ -115,6 +140,12 @@ export const LoginScreen: React.FC = () => {
                 <Text style={styles.errorText}>{displayedError}</Text>
               </View>
             )}
+            {resetMessage && !displayedError && (
+              <View style={styles.successBox} accessibilityRole="alert">
+                <Ionicons name="checkmark-circle" size={18} color={AppColors.successGreen} />
+                <Text style={styles.successText}>{resetMessage}</Text>
+              </View>
+            )}
             <View style={styles.tabRow}>
               <TouchableOpacity
                 accessibilityRole="tab"
@@ -126,6 +157,7 @@ export const LoginScreen: React.FC = () => {
                   setPassword('');
                   setShowPassword(false);
                   setLocalError(null);
+                  setResetMessage(null);
                   clearError();
                 }}
               >
@@ -143,6 +175,7 @@ export const LoginScreen: React.FC = () => {
                   setPassword('');
                   setShowPassword(false);
                   setLocalError(null);
+                  setResetMessage(null);
                   clearError();
                 }}
               >
@@ -212,6 +245,19 @@ export const LoginScreen: React.FC = () => {
                   />
                 </TouchableOpacity>
               </View>
+              {!isSignUp && (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Forgot password"
+                  disabled={isLoading || googleBusy || resetBusy}
+                  style={styles.forgotBtn}
+                  onPress={handleForgotPassword}
+                >
+                  <Text style={styles.forgotText}>
+                    {resetBusy ? 'Sending reset link…' : 'Forgot password?'}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
 
             <TouchableOpacity
@@ -376,5 +422,32 @@ const styles = StyleSheet.create({
     color: AppColors.errorRed,
     fontSize: 12,
     fontWeight: '600',
+  },
+  successBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: AppColors.successGreenBg,
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+  },
+  successText: {
+    flex: 1,
+    color: AppColors.successGreen,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  forgotBtn: {
+    alignSelf: 'flex-end',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  forgotText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: AppColors.primaryNavy,
   },
 });

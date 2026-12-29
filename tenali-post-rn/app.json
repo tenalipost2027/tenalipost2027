@@ -4,7 +4,7 @@
     "owner": "venkatabalaji07s-team",
     "slug": "tenalipost",
     "scheme": "tenalipost",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "orientation": "portrait",
     "icon": "./assets/images/app_icon.png",
     "userInterfaceStyle": "light",
@@ -24,8 +24,9 @@
         "backgroundColor": "#FFFFFF"
       },
       "package": "com.tenaliexam.tenalipost",
-      "versionCode": 5,
+      "versionCode": 6,
       "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.RECORD_AUDIO",
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_MEDIA_VIDEO",

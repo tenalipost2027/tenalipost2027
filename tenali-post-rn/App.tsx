@@ -1,7 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
@@ -13,6 +13,8 @@ import {
 } from '@expo-google-fonts/inter';
 import { AppColors, AppFonts } from './src/core/theme';
 import { AppProviders } from './src/providers/AppProviders';
+import { useLmsAdmin } from './src/providers/LmsAdminContext';
+import { useAuth } from './src/providers/AuthContext';
 
 import { SplashScreen } from './src/features/splash/SplashScreen';
 import { LoginScreen } from './src/features/auth/LoginScreen';
@@ -147,6 +149,56 @@ class AppErrorBoundary extends React.Component<
   }
 }
 
+function RootNavigator() {
+  const navRef = useNavigationContainerRef<any>();
+  const { settings } = useLmsAdmin();
+  const { isAdmin } = useAuth();
+  const [routeName, setRouteName] = useState<string>('Splash');
+  const blockedByMaintenance =
+    settings.maintenanceMode &&
+    !isAdmin &&
+    routeName !== 'Privacy' &&
+    routeName !== 'DeleteAccount';
+
+  return (
+    <View style={{ flex: 1 }}>
+      <NavigationContainer
+        ref={navRef}
+        theme={AppNavTheme}
+        onReady={() => setRouteName(navRef.getCurrentRoute()?.name || 'Splash')}
+        onStateChange={() => setRouteName(navRef.getCurrentRoute()?.name || '')}
+      >
+        <StatusBar style="dark" />
+        <Stack.Navigator
+          initialRouteName="Splash"
+          screenOptions={{ headerShown: false }}
+        >
+          <Stack.Screen name="Splash" component={SplashScreen} />
+          <Stack.Screen name="Login" component={LoginScreen} />
+          <Stack.Screen name="ProfileCompletion" component={GuardedProfileCompletion} />
+          <Stack.Screen name="MainNav" component={GuardedMainNav} />
+          <Stack.Screen name="Maintenance" component={MaintenanceScreen} />
+          <Stack.Screen name="Profile" component={GuardedProfile} />
+          <Stack.Screen name="Privacy" component={PrivacyScreen} />
+          <Stack.Screen name="DeleteAccount" component={GuardedDeleteAccount} />
+          <Stack.Screen name="Notifications" component={GuardedNotifications} />
+          <Stack.Screen name="ChapterList" component={GuardedChapterList} />
+          <Stack.Screen name="McqPractice" component={GuardedMcqPractice} />
+          <Stack.Screen name="LiveTestRunner" component={GuardedLiveTestRunner} />
+          <Stack.Screen name="LiveTestResult" component={GuardedLiveTestResult} />
+          <Stack.Screen name="ProtectedPdfViewer" component={GuardedProtectedPdfViewer} />
+          <Stack.Screen name="VideoPlayer" component={GuardedVideoPlayer} />
+        </Stack.Navigator>
+      </NavigationContainer>
+      {blockedByMaintenance && (
+        <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 999 }}>
+          <MaintenanceScreen />
+        </View>
+      )}
+    </View>
+  );
+}
+
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
@@ -183,32 +235,9 @@ export default function App() {
   return (
     <AppErrorBoundary>
       <SafeAreaProvider>
-      <AppProviders>
-        <NavigationContainer theme={AppNavTheme}>
-          <StatusBar style="dark" />
-          <Stack.Navigator
-            initialRouteName="Splash"
-            screenOptions={{ headerShown: false }}
-          >
-            <Stack.Screen name="Splash" component={SplashScreen} />
-            <Stack.Screen name="Login" component={LoginScreen} />
-            <Stack.Screen name="ProfileCompletion" component={GuardedProfileCompletion} />
-            <Stack.Screen name="MainNav" component={GuardedMainNav} />
-            <Stack.Screen name="Maintenance" component={MaintenanceScreen} />
-            <Stack.Screen name="Profile" component={GuardedProfile} />
-            <Stack.Screen name="Privacy" component={PrivacyScreen} />
-            <Stack.Screen name="DeleteAccount" component={GuardedDeleteAccount} />
-            <Stack.Screen name="Notifications" component={GuardedNotifications} />
-            <Stack.Screen name="ChapterList" component={GuardedChapterList} />
-            <Stack.Screen name="McqPractice" component={GuardedMcqPractice} />
-            <Stack.Screen name="LiveTestRunner" component={GuardedLiveTestRunner} />
-            <Stack.Screen name="LiveTestResult" component={GuardedLiveTestResult} />
-            <Stack.Screen name="ProtectedPdfViewer" component={GuardedProtectedPdfViewer} />
-            <Stack.Screen name="VideoPlayer" component={GuardedVideoPlayer} />
-
-          </Stack.Navigator>
-        </NavigationContainer>
-      </AppProviders>
+        <AppProviders>
+          <RootNavigator />
+        </AppProviders>
       </SafeAreaProvider>
     </AppErrorBoundary>
   );

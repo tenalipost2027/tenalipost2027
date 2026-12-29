@@ -301,29 +301,31 @@ export const McqPracticeScreen: React.FC = () => {
             </View>
             <View style={styles.summaryBtns}>
               <TouchableOpacity
-                style={[AppStyles.outlinedButton, { flex: 1 }]}
-                onPress={() => {
-                  resetPractice();
-                  setSummaryOpen(false);
-                }}
-              >
-                <Text style={AppStyles.outlinedButtonText}>Restart</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[AppStyles.navyButton, { flex: 1 }]}
+                style={[AppStyles.navyButton, { width: '100%', minHeight: 46 }]}
                 onPress={() => setSummaryOpen(false)}
               >
-                <Text style={{ color: '#fff', fontWeight: '500' }}>Continue</Text>
+                <Text style={{ color: '#fff', fontWeight: '600' }}>Continue</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={[AppStyles.outlinedButton, { flex: 1 }]}
-                onPress={() => {
-                  setSummaryOpen(false);
-                  navigation.navigate('MainNav');
-                }}
-              >
-                <Text style={AppStyles.outlinedButtonText}>Home</Text>
-              </TouchableOpacity>
+              <View style={styles.summaryBtnRow}>
+                <TouchableOpacity
+                  style={[AppStyles.outlinedButton, { flex: 1, minHeight: 44 }]}
+                  onPress={() => {
+                    resetPractice();
+                    setSummaryOpen(false);
+                  }}
+                >
+                  <Text style={AppStyles.outlinedButtonText}>Restart</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[AppStyles.outlinedButton, { flex: 1, minHeight: 44 }]}
+                  onPress={() => {
+                    setSummaryOpen(false);
+                    navigation.navigate('MainNav');
+                  }}
+                >
+                  <Text style={AppStyles.outlinedButtonText}>Home</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
         </View>
@@ -472,5 +474,6 @@ const styles = StyleSheet.create({
   summaryStat: { alignItems: 'center', gap: 4 },
   statNum: { fontSize: 20, fontWeight: '600', color: AppColors.primaryNavy },
   statLbl: { fontSize: 12, color: AppColors.textSecondary },
-  summaryBtns: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  summaryBtns: { gap: 10, marginTop: 4 },
+  summaryBtnRow: { flexDirection: 'row', gap: 10 },
 });
