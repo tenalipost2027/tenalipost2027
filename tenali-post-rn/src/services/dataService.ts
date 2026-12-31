@@ -16,6 +16,7 @@ import {
   videoLessonFromJson,
 } from '../models';
 import { DataSync } from '../core/utils/dataSync';
+import { cachedFetch } from '../core/utils/readCache';
 import { AdminService } from './adminService';
 import { AuthService } from './authService';
 import { LmsAdminService } from './lmsAdminService';
@@ -61,41 +62,50 @@ class DataServiceClass {
     }));
   }
 
-  async getExams(): Promise<Exam[]> {
-    let remoteExams: Exam[] = [];
-    if (this._useRemoteSupabase && SupabaseService.client) {
-      try {
-        const { data, error } = await SupabaseService.client
-          .from('exams')
-          .select()
-          .order('created_at');
-        if (!error && Array.isArray(data)) {
-          remoteExams = data.map(examFromJson);
+  async getCadreExams(): Promise<Exam[]> {
+    const ttl = AuthService.isAdmin ? 0 : 120_000;
+    return cachedFetch('data:cadre_exams', ttl, async () => {
+      let remoteExams: Exam[] = [];
+      if (this._useRemoteSupabase && SupabaseService.client) {
+        try {
+          const { data, error } = await SupabaseService.client
+            .from('exams')
+            .select()
+            .order('created_at');
+          if (!error && Array.isArray(data)) {
+            remoteExams = data.map(examFromJson);
+          }
+        } catch (e) {
+          console.warn('[DataService] Exams query notice:', e);
         }
-      } catch (e) {
-        console.warn('[DataService] Exams query notice:', e);
       }
-    }
+      const adminExams = await AdminService.getExams();
+      return mergeById(adminExams, remoteExams);
+    });
+  }
 
-    const [adminExams, lmsTopics] = await Promise.all([
-      AdminService.getExams(),
-      LmsAdminService.getTopics(true),
-    ]);
+  async getExams(): Promise<Exam[]> {
+    const ttl = AuthService.isAdmin ? 0 : 60_000;
+    return cachedFetch('data:exams', ttl, async () => {
+      const [localExams, lmsTopics] = await Promise.all([
+        this.getCadreExams(),
+        LmsAdminService.getTopics(true),
+      ]);
 
-    const localExams = mergeById(adminExams, remoteExams);
-    const topicAsExams: Exam[] = lmsTopics
-      .filter((t) => !t.parentId && !localExams.some((e) => e.id === t.id))
-      .map((t) => ({
-        id: t.id,
-        title: t.name,
-        subtitle: t.description || t.category || 'Departmental MCQ Topic',
-        code: 'TOPIC',
-        totalChapters: t.chapterCount,
-        totalQuestions: t.questionCount,
-        iconName: 'school',
-      }));
+      const topicAsExams: Exam[] = lmsTopics
+        .filter((t) => !t.parentId && !localExams.some((e) => e.id === t.id))
+        .map((t) => ({
+          id: t.id,
+          title: t.name,
+          subtitle: t.description || t.category || 'Departmental MCQ Topic',
+          code: 'TOPIC',
+          totalChapters: t.chapterCount,
+          totalQuestions: t.questionCount,
+          iconName: 'school',
+        }));
 
-    return mergeById(localExams, topicAsExams);
+      return mergeById(localExams, topicAsExams);
+    });
   }
 
   async getChapters(examId: string): Promise<Chapter[]> {
@@ -181,61 +191,60 @@ class DataServiceClass {
   }
 
   async getLiveTests(): Promise<LiveTest[]> {
-    await Promise.all([
-      AdminService.reloadFromStorage(),
-      LmsAdminService.reloadFromStorage(),
-    ]);
-    let remoteTests: LiveTest[] = [];
-    if (this._useRemoteSupabase && SupabaseService.client) {
-      try {
-        const { data, error } = await SupabaseService.client
-          .from('live_tests')
-          .select()
-          .eq('is_published', true)
-          .order('start_time', { ascending: false });
-        if (!error && Array.isArray(data)) {
-          remoteTests = data.map(liveTestFromJson);
+    const ttl = AuthService.isAdmin ? 0 : 60_000;
+    return cachedFetch('data:live_tests', ttl, async () => {
+      let remoteTests: LiveTest[] = [];
+      if (this._useRemoteSupabase && SupabaseService.client) {
+        try {
+          const { data, error } = await SupabaseService.client
+            .from('live_tests')
+            .select()
+            .eq('is_published', true)
+            .order('start_time', { ascending: false });
+          if (!error && Array.isArray(data)) {
+            remoteTests = data.map(liveTestFromJson);
+          }
+        } catch (e) {
+          console.warn('[DataService] LiveTests query notice:', e);
         }
-      } catch (e) {
-        console.warn('[DataService] LiveTests query notice:', e);
       }
-    }
 
-    const [adminTests, lmsTests] = await Promise.all([
-      AdminService.getLiveTests(),
-      LmsAdminService.getLiveTests(),
-    ]);
+      const [adminTests, lmsTests] = await Promise.all([
+        AdminService.getLiveTests(),
+        LmsAdminService.getLiveTests(),
+      ]);
 
-    const publishedLmsTests: LiveTest[] = lmsTests
-      .filter((t) => t.status === 'published' || t.status === 'closed')
-      .map((t) => {
-        const isClosed = t.status === 'closed';
-        const start = new Date(t.testDate || t.createdAt);
-        const end = isClosed
-          ? new Date(Date.now() - 60 * 1000)
-          : new Date(start.getTime() + 7 * 24 * 3600 * 1000);
-        return {
-          id: t.id,
-          title: t.title,
-          description: t.description,
-          examId: 'mts',
-          startTime: start.toISOString(),
-          endTime: end.toISOString(),
-          durationMinutes: 60,
-          totalMarks: t.questionCount || 0,
-          totalQuestions: t.questionCount || 0,
-          passMarks: Math.ceil((t.questionCount || 0) * 0.4),
-          negativeMarksPerWrong: 0,
-          isPublished: true,
-          isResultsPublished: t.answersReleased,
-        };
-      });
+      const publishedLmsTests: LiveTest[] = lmsTests
+        .filter((t) => t.status === 'published' || t.status === 'closed')
+        .map((t) => {
+          const isClosed = t.status === 'closed';
+          const start = new Date(t.testDate || t.createdAt);
+          const end = isClosed
+            ? new Date(Date.now() - 60 * 1000)
+            : new Date(start.getTime() + 7 * 24 * 3600 * 1000);
+          return {
+            id: t.id,
+            title: t.title,
+            description: t.description,
+            examId: 'mts',
+            startTime: start.toISOString(),
+            endTime: end.toISOString(),
+            durationMinutes: 60,
+            totalMarks: t.questionCount || 0,
+            totalQuestions: t.questionCount || 0,
+            passMarks: Math.ceil((t.questionCount || 0) * 0.4),
+            negativeMarksPerWrong: 0,
+            isPublished: true,
+            isResultsPublished: t.answersReleased,
+          };
+        });
 
-    return mergeById(
-      publishedLmsTests,
-      adminTests.filter((t) => t.isPublished),
-      remoteTests
-    );
+      return mergeById(
+        publishedLmsTests,
+        adminTests.filter((t) => t.isPublished),
+        remoteTests
+      );
+    });
   }
 
   async getLiveTestQuestions(testId: string): Promise<Question[]> {
@@ -302,74 +311,83 @@ class DataServiceClass {
 
   async getVideoFolders(examId?: string): Promise<VideoFolder[]> {
     const filterExam = examId && examId !== 'all' ? examId : undefined;
-    if (this._useRemoteSupabase && SupabaseService.client) {
-      try {
-        let query = SupabaseService.client
-          .from('video_folders')
-          .select('*')
-          .order('display_order', { ascending: true });
-        if (filterExam) query = query.eq('exam_id', filterExam);
-        const { data, error } = await query;
-        if (!error && Array.isArray(data)) {
-          return data
-            .map(videoFolderFromJson)
-            .sort((a, b) => a.displayOrder - b.displayOrder);
+    const ttl = AuthService.isAdmin ? 0 : 60_000;
+    return cachedFetch(`data:video_folders:${filterExam || 'all'}`, ttl, async () => {
+      if (this._useRemoteSupabase && SupabaseService.client) {
+        try {
+          let query = SupabaseService.client
+            .from('video_folders')
+            .select('*')
+            .order('display_order', { ascending: true });
+          if (filterExam) query = query.eq('exam_id', filterExam);
+          const { data, error } = await query;
+          if (!error && Array.isArray(data)) {
+            return data
+              .map(videoFolderFromJson)
+              .sort((a, b) => a.displayOrder - b.displayOrder);
+          }
+          if (error) {
+            throw error;
+          }
+        } catch (e) {
+          throw e;
         }
-        if (error) {
-          throw error;
-        }
-      } catch (e) {
-        throw e;
       }
-    }
-    await AdminService.reloadFromStorage();
-    return AdminService.getVideoFolders(filterExam);
+      await AdminService.reloadFromStorage();
+      return AdminService.getVideoFolders(filterExam);
+    });
   }
 
   async getVideos(examId?: string): Promise<VideoLesson[]> {
     const filterExam = examId && examId !== 'all' ? examId : undefined;
-    if (this._useRemoteSupabase && SupabaseService.client) {
-      try {
-        let query = SupabaseService.client
-          .from('videos')
-          .select('*')
-          .eq('is_published', true)
-          .order('display_order', { ascending: true });
-        if (filterExam) query = query.eq('exam_id', filterExam);
-        const { data, error } = await query;
-        if (!error && Array.isArray(data)) {
-          return data
-            .map(videoLessonFromJson)
-            .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+    const ttl = AuthService.isAdmin ? 0 : 60_000;
+    return cachedFetch(`data:videos:${filterExam || 'all'}`, ttl, async () => {
+      if (this._useRemoteSupabase && SupabaseService.client) {
+        try {
+          let query = SupabaseService.client
+            .from('videos')
+            .select('*')
+            .eq('is_published', true)
+            .order('display_order', { ascending: true });
+          if (filterExam) query = query.eq('exam_id', filterExam);
+          const { data, error } = await query;
+          if (!error && Array.isArray(data)) {
+            return data
+              .map(videoLessonFromJson)
+              .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+          }
+          if (error) {
+            throw error;
+          }
+        } catch (e) {
+          throw e;
         }
-        if (error) {
-          throw error;
-        }
-      } catch (e) {
-        throw e;
       }
-    }
-    await AdminService.reloadFromStorage();
-    return AdminService.getVideos(filterExam);
+      await AdminService.reloadFromStorage();
+      return AdminService.getVideos(filterExam);
+    });
   }
 
   async getNotes(examId: string): Promise<StudyNote[]> {
-    let remoteNotes: StudyNote[] = [];
-    if (this._useRemoteSupabase && SupabaseService.client) {
-      try {
-        const { data, error } = await SupabaseService.client
-          .from('notes')
-          .select()
-          .eq('exam_id', examId);
-        if (!error && Array.isArray(data)) {
-          remoteNotes = data.map(studyNoteFromJson);
+    const ttl = AuthService.isAdmin ? 0 : 60_000;
+    return cachedFetch(`data:notes:${examId}`, ttl, async () => {
+      let remoteNotes: StudyNote[] = [];
+      if (this._useRemoteSupabase && SupabaseService.client) {
+        try {
+          const { data, error } = await SupabaseService.client
+            .from('notes')
+            .select()
+            .eq('exam_id', examId);
+          if (!error && Array.isArray(data)) {
+            remoteNotes = data.map(studyNoteFromJson);
+          }
+        } catch (e) {
+          console.warn('[DataService] Notes query notice:', e);
         }
-      } catch (e) {
-        console.warn('[DataService] Notes query notice:', e);
       }
-    }
-    const localNotes = await AdminService.getNotes(examId);
-    return mergeById(localNotes, remoteNotes);
+      const localNotes = await AdminService.getNotes(examId);
+      return mergeById(localNotes, remoteNotes);
+    });
   }
 }
 

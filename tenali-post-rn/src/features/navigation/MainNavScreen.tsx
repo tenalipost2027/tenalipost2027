@@ -31,18 +31,18 @@ export const MainNavScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabKey>('HomeTab');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { liveTests, loadLiveTests } = useLiveTest();
-  const { settings, liveTests: lmsLiveTests, loadPublicSettings, loadOverview } = useLmsAdmin();
+  const { settings, liveTests: lmsLiveTests, loadPublicSettings, loadLiveTestCatalog } = useLmsAdmin();
   const blinkAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     loadLiveTests();
     loadPublicSettings();
-    loadOverview();
+    loadLiveTestCatalog();
     return DataSync.subscribe((topic) => {
       if (topic === 'all' || topic === 'liveTests' || topic === 'settings') {
         loadLiveTests();
         loadPublicSettings();
-        loadOverview();
+        loadLiveTestCatalog();
       }
     });
   }, []);

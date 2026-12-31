@@ -3,6 +3,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppConstants } from '../core/constants';
 import { DataSync } from '../core/utils/dataSync';
+import { cachedFetch, invalidateCache } from '../core/utils/readCache';
 import { ImportParseResult } from '../core/utils/mcqImportParser';
 import { SizeFormatter } from '../core/utils/sizeFormatter';
 import {
@@ -73,6 +74,20 @@ class LmsAdminServiceClass {
   private _pdfMaterials: PdfMaterial[] = [];
   private _localUsers: Record<string, any>[] = [];
   private _hydrated = false;
+  private _questionMeta: Array<{ id: string; chapterId: string; questionSetId: string; status: string }> = [];
+  private _signedUrlCache = new Map<string, { url: string; expiresAt: number }>();
+  private _topicCountsRpcAvailable = true;
+  private _liveTestCountsRpcAvailable = true;
+
+  private _readTtlMs(studentTtlMs: number): number {
+    return AuthService.isAdmin ? 0 : studentTtlMs;
+  }
+
+  private _isMissingRpcError(err: any): boolean {
+    const code = String(err?.code ?? '');
+    const msg = String(err?.message ?? '').toLowerCase();
+    return code === 'PGRST202' || code === '42883' || msg.includes('could not find the function') || msg.includes('does not exist');
+  }
 
   constructor() {
     this._seedInitialLocalData();
@@ -87,12 +102,46 @@ class LmsAdminServiceClass {
     return remote;
   }
 
-  private async _syncFetch(table: string, orderCol?: string): Promise<any[] | null> {
+  private async _syncFetch(
+    table: string,
+    orderCol?: string,
+    options?: {
+      columns?: string;
+      limit?: number;
+      ascending?: boolean;
+      eq?: Array<[string, string | number | boolean]>;
+      inFilter?: [string, string[]];
+      testId?: string;
+    }
+  ): Promise<any[] | null> {
     const client = SupabaseService.client;
     if (!client) return null;
-    const result = table === 'live_test_questions'
-      ? await client.rpc('read_test_questions')
-      : await (orderCol ? client.from(table).select().order(orderCol) : client.from(table).select());
+    if (table === 'live_test_questions') {
+      const result = await client.rpc(
+        'read_test_questions',
+        options?.testId ? { p_test_id: options.testId } : {}
+      );
+      if (result.error) throw new Error(`Could not load ${table}: ${result.error.message}`);
+      return result.data ?? [];
+    }
+    let query: any = options?.columns
+      ? client.from(table).select(options.columns)
+      : client.from(table).select();
+    if (options?.eq) {
+      for (const [col, val] of options.eq) {
+        query = query.eq(col, val);
+      }
+    }
+    if (options?.inFilter && options.inFilter[1].length > 0) {
+      query = query.in(options.inFilter[0], options.inFilter[1]);
+    }
+    if (orderCol) {
+      query = query.order(orderCol, { ascending: options?.ascending ?? true });
+    }
+    if (typeof options?.limit === 'number' && options.limit > 0) {
+      query = query.limit(options.limit);
+    }
+    const result = await query;
     if (result.error) throw new Error(`Could not load ${table}: ${result.error.message}`);
     return result.data ?? [];
   }
@@ -164,7 +213,9 @@ class LmsAdminServiceClass {
 
   async reloadFromStorage(): Promise<void> {
     this._hydrated = false;
+    invalidateCache('lms:');
     this._topics = []; this._chapters = []; this._questionSets = []; this._mcqQuestions = [];
+    this._questionMeta = [];
     this._liveTests = []; this._liveTestFolders = []; this._liveTestQuestions = []; this._liveTestSubmissions = [];
     this._noteFolders = []; this._pdfMaterials = []; this._auditLogs = [];
     await this.hydrate();
@@ -223,16 +274,19 @@ class LmsAdminServiceClass {
   async getSettings(): Promise<LmsSettings> {
     await this.hydrate();
     if (this._hasLiveAuthSession && SupabaseService.client) {
-      try {
-        const { data } = await SupabaseService.client.from('settings').select('key, value');
-        if (data) {
-          this._settings = lmsSettingsFromKeyValueRows(data);
-          await this._persist();
-          return this._settings;
+      return cachedFetch('lms:settings', this._readTtlMs(60_000), async () => {
+        try {
+          const { data } = await SupabaseService.client!.from('settings').select('key, value');
+          if (data) {
+            this._settings = lmsSettingsFromKeyValueRows(data);
+            await this._persist();
+            return this._settings;
+          }
+        } catch {
+          // fallback
         }
-      } catch {
-        // fallback
-      }
+        return this._settings;
+      });
     }
     return this._settings;
   }
@@ -275,12 +329,15 @@ class LmsAdminServiceClass {
 
   async getAuditLogs(targetType = 'all', search = ''): Promise<LmsAuditLog[]> {
     if (SupabaseService.client) {
-      const rows = await this._syncFetch('admin_audit_logs', 'timestamp');
+      const rows = await this._syncFetch('admin_audit_logs', 'timestamp', {
+        ascending: false,
+        limit: 100,
+      });
       this._auditLogs = (rows ?? []).map(row => ({
         id: row.id, adminId: '', adminName: '', adminEmail: row.admin_email, actionType: row.action_type,
         targetType: row.target_entity, targetName: row.description, previousValue: null, newValue: null,
         ipAddress: '', locationName: '', createdAt: row.timestamp,
-      })).reverse();
+      }));
     }
     return this._auditLogs.filter((log) => {
       if (targetType !== 'all' && log.targetType !== targetType) return false;
@@ -299,38 +356,78 @@ class LmsAdminServiceClass {
   // 2. MCQ Hierarchy
   async getTopics(publishedOnly = false): Promise<McqTopic[]> {
     await this.hydrate();
-    const [remoteTopics, remoteChapters, remoteQuestions] = await Promise.all([
-      this._syncFetch('mcq_topics', 'display_order'),
-      this._syncFetch('mcq_chapters', 'display_order'),
-      this._syncFetch('mcq_questions', 'display_order'),
-    ]);
-    let changed = false;
-    if (remoteTopics !== null) {
-      this._topics = this._mergeById(this._topics, remoteTopics.map(mcqTopicFromJson));
-      changed = true;
-    }
-    if (remoteChapters !== null) {
-      this._chapters = this._mergeById(this._chapters, remoteChapters.map(mcqChapterFromJson));
-      changed = true;
-    }
-    if (remoteQuestions !== null) {
-      this._mcqQuestions = this._mergeById(
-        this._mcqQuestions,
-        remoteQuestions.map(lmsMcqQuestionFromJson)
-      );
-      changed = true;
-    }
-    if (changed) await this._persist();
+    return cachedFetch(`lms:topics:${publishedOnly}`, this._readTtlMs(60_000), async () => {
+      let rpcCounts: Map<string, { chapterCount: number; questionCount: number }> | null = null;
+      const remoteTopics = await this._syncFetch('mcq_topics', 'display_order');
+      if (remoteTopics !== null) {
+        this._topics = this._mergeById(this._topics, remoteTopics.map(mcqTopicFromJson));
+      }
 
-    return this._topics
-      .filter((t) => !publishedOnly || t.isPublished)
-      .map((t) => {
-        const chapters = this._chapters.filter((c) => c.topicId === t.id && (!publishedOnly || c.isPublished));
-        const qCount = this._mcqQuestions.filter((q) =>
-          chapters.some((c) => c.id === q.chapterId) && (!publishedOnly || q.status === 'published')
-        ).length;
-        return { ...t, chapterCount: chapters.length, questionCount: qCount };
-      });
+      if (SupabaseService.client && this._topicCountsRpcAvailable) {
+        try {
+          const { data, error } = await SupabaseService.client.rpc('get_topic_question_counts', {
+            p_published_only: publishedOnly,
+          });
+          if (error) {
+            if (this._isMissingRpcError(error)) {
+              this._topicCountsRpcAvailable = false;
+            }
+          } else if (Array.isArray(data) && data.length > 0) {
+            rpcCounts = new Map();
+            for (const row of data) {
+              rpcCounts.set(String(row.topic_id), {
+                chapterCount: Number(row.chapter_count ?? 0),
+                questionCount: Number(row.question_count ?? 0),
+              });
+            }
+          }
+        } catch {
+          this._topicCountsRpcAvailable = false;
+        }
+      }
+
+      let changed = remoteTopics !== null;
+      if (!rpcCounts) {
+        const [remoteChapters, remoteQuestionMeta] = await Promise.all([
+          this._syncFetch('mcq_chapters', 'display_order'),
+          // Minimal columns only — never download full question text/options/explanations just to count.
+          this._syncFetch('mcq_questions', undefined, { columns: 'id, chapter_id, question_set_id, status' }),
+        ]);
+        if (remoteChapters !== null) {
+          this._chapters = this._mergeById(this._chapters, remoteChapters.map(mcqChapterFromJson));
+          changed = true;
+        }
+        if (remoteQuestionMeta !== null) {
+          this._questionMeta = remoteQuestionMeta.map((row: any) => ({
+            id: String(row.id ?? ''),
+            chapterId: String(row.chapter_id ?? ''),
+            questionSetId: String(row.question_set_id ?? ''),
+            status: String(row.status ?? 'draft'),
+          }));
+        }
+      }
+      if (changed) await this._persist();
+
+      return this._topics
+        .filter((t) => !publishedOnly || t.isPublished)
+        .map((t) => {
+          if (rpcCounts) {
+            const counts = rpcCounts.get(t.id);
+            return {
+              ...t,
+              chapterCount: counts?.chapterCount ?? 0,
+              questionCount: counts?.questionCount ?? 0,
+            };
+          }
+          const chapters = this._chapters.filter((c) => c.topicId === t.id && (!publishedOnly || c.isPublished));
+          const chapterIds = new Set(chapters.map((c) => c.id));
+          const sourceMeta = this._questionMeta.length > 0 ? this._questionMeta : this._mcqQuestions;
+          const qCount = sourceMeta.filter((q) =>
+            chapterIds.has(q.chapterId ?? '') && (!publishedOnly || q.status === 'published')
+          ).length;
+          return { ...t, chapterCount: chapters.length, questionCount: qCount };
+        });
+    });
   }
 
   async createTopic(params: {
@@ -411,41 +508,62 @@ class LmsAdminServiceClass {
 
   async getChapters(topicId: string, publishedOnly = false): Promise<McqChapter[]> {
     await this.hydrate();
-    const [remoteChapters, remoteSets, remoteQuestions] = await Promise.all([
-      this._syncFetch('mcq_chapters', 'display_order'),
-      this._syncFetch('mcq_question_sets', 'created_at'),
-      this._syncFetch('mcq_questions', 'display_order'),
-    ]);
-    let changed = false;
-    if (remoteChapters !== null) {
-      this._chapters = this._mergeById(this._chapters, remoteChapters.map(mcqChapterFromJson));
-      changed = true;
-    }
-    if (remoteSets !== null) {
-      this._questionSets = this._mergeById(
-        this._questionSets,
-        remoteSets.map(mcqQuestionSetFromJson)
-      );
-      changed = true;
-    }
-    if (remoteQuestions !== null) {
-      this._mcqQuestions = this._mergeById(
-        this._mcqQuestions,
-        remoteQuestions.map(lmsMcqQuestionFromJson)
-      );
-      changed = true;
-    }
-    if (changed) await this._persist();
-
-    return this._chapters
-      .filter(c => c.topicId === topicId && (!publishedOnly || c.isPublished))
-      .map((c) => {
-        const qCount = this._mcqQuestions.filter((q) => q.chapterId === c.id).length;
-        const pubSets = this._questionSets.filter(
-          (s) => s.chapterId === c.id && s.status === 'published'
-        ).length;
-        return { ...c, questionCount: qCount, publishedSetsCount: pubSets };
+    return cachedFetch(`lms:chapters:${topicId}:${publishedOnly}`, this._readTtlMs(60_000), async () => {
+      const remoteChapters = await this._syncFetch('mcq_chapters', 'display_order', {
+        eq: [['topic_id', topicId]],
       });
+      if (remoteChapters !== null) {
+        const mapped = remoteChapters.map(mcqChapterFromJson);
+        this._chapters = [
+          ...this._chapters.filter((c) => c.topicId !== topicId),
+          ...mapped,
+        ];
+      }
+      const topicChapters = this._chapters.filter((c) => c.topicId === topicId);
+      const chapterIds = topicChapters.map((c) => c.id);
+      if (chapterIds.length > 0) {
+        const [remoteSets, remoteQuestionMeta] = await Promise.all([
+          this._syncFetch('mcq_question_sets', 'created_at', {
+            inFilter: ['chapter_id', chapterIds],
+          }),
+          this._syncFetch('mcq_questions', undefined, {
+            columns: 'id, chapter_id, question_set_id, status',
+            inFilter: ['chapter_id', chapterIds],
+          }),
+        ]);
+        if (remoteSets !== null) {
+          const idSet = new Set(chapterIds);
+          this._questionSets = [
+            ...this._questionSets.filter((s) => !idSet.has(s.chapterId)),
+            ...remoteSets.map(mcqQuestionSetFromJson),
+          ];
+        }
+        if (remoteQuestionMeta !== null) {
+          const idSet = new Set(chapterIds);
+          this._questionMeta = [
+            ...this._questionMeta.filter((q) => !idSet.has(q.chapterId)),
+            ...remoteQuestionMeta.map((row: any) => ({
+              id: String(row.id ?? ''),
+              chapterId: String(row.chapter_id ?? ''),
+              questionSetId: String(row.question_set_id ?? ''),
+              status: String(row.status ?? 'draft'),
+            })),
+          ];
+        }
+      }
+      if (remoteChapters !== null) await this._persist();
+
+      const sourceMeta = this._questionMeta.length > 0 ? this._questionMeta : this._mcqQuestions;
+      return this._chapters
+        .filter((c) => c.topicId === topicId && (!publishedOnly || c.isPublished))
+        .map((c) => {
+          const qCount = sourceMeta.filter((q) => q.chapterId === c.id).length;
+          const pubSets = this._questionSets.filter(
+            (s) => s.chapterId === c.id && s.status === 'published'
+          ).length;
+          return { ...c, questionCount: qCount, publishedSetsCount: pubSets };
+        });
+    });
   }
 
   async createChapter(params: {
@@ -559,9 +677,11 @@ class LmsAdminServiceClass {
 
   async getMediums(): Promise<McqMedium[]> {
     await this.hydrate();
-    const remote = await this._syncFetch('mcq_mediums');
-    if (remote !== null) this._mediums = remote.map(mcqMediumFromJson);
-    return [...this._mediums];
+    return cachedFetch('lms:mediums', this._readTtlMs(120_000), async () => {
+      const remote = await this._syncFetch('mcq_mediums');
+      if (remote !== null) this._mediums = remote.map(mcqMediumFromJson);
+      return [...this._mediums];
+    });
   }
 
   async createMedium(code: string, displayName: string): Promise<McqMedium> {
@@ -580,39 +700,69 @@ class LmsAdminServiceClass {
     return m;
   }
 
+  async getQuestionSetsForChapters(
+    chapterIds: string[],
+    publishedOnly = false
+  ): Promise<Record<string, McqQuestionSet[]>> {
+    await this.hydrate();
+    const uniqueIds = Array.from(new Set(chapterIds.filter(Boolean)));
+    if (uniqueIds.length === 0) return {};
+    const key = `lms:sets:${uniqueIds.slice().sort().join(',')}:${publishedOnly}`;
+    return cachedFetch(key, this._readTtlMs(60_000), async () => {
+      const [remoteSets, remoteQuestionMeta] = await Promise.all([
+        this._syncFetch('mcq_question_sets', 'created_at', {
+          inFilter: ['chapter_id', uniqueIds],
+        }),
+        this._syncFetch('mcq_questions', undefined, {
+          columns: 'id, chapter_id, question_set_id, status',
+          inFilter: ['chapter_id', uniqueIds],
+        }),
+      ]);
+      const idSet = new Set(uniqueIds);
+      if (remoteSets !== null) {
+        this._questionSets = [
+          ...this._questionSets.filter((s) => !idSet.has(s.chapterId)),
+          ...remoteSets.map(mcqQuestionSetFromJson),
+        ];
+        await this._persist();
+      }
+      if (remoteQuestionMeta !== null) {
+        this._questionMeta = [
+          ...this._questionMeta.filter((q) => !idSet.has(q.chapterId)),
+          ...remoteQuestionMeta.map((row: any) => ({
+            id: String(row.id ?? ''),
+            chapterId: String(row.chapter_id ?? ''),
+            questionSetId: String(row.question_set_id ?? ''),
+            status: String(row.status ?? 'draft'),
+          })),
+        ];
+      }
+      const sourceMeta = this._questionMeta.length > 0 ? this._questionMeta : this._mcqQuestions;
+      const countsBySet = new Map<string, number>();
+      for (const q of sourceMeta) {
+        if (!q.questionSetId) continue;
+        countsBySet.set(q.questionSetId, (countsBySet.get(q.questionSetId) ?? 0) + 1);
+      }
+      const result: Record<string, McqQuestionSet[]> = {};
+      for (const id of uniqueIds) result[id] = [];
+      for (const s of this._questionSets) {
+        if (!idSet.has(s.chapterId)) continue;
+        if (publishedOnly && s.status !== 'published') continue;
+        result[s.chapterId].push({
+          ...s,
+          questionCount: countsBySet.get(s.id) ?? 0,
+        });
+      }
+      return result;
+    });
+  }
+
   async getQuestionSetsForChapter(
     chapterId: string,
     publishedOnly = false
   ): Promise<McqQuestionSet[]> {
-    await this.hydrate();
-    const [remoteSets, remoteQuestions] = await Promise.all([
-      this._syncFetch('mcq_question_sets', 'created_at'),
-      this._syncFetch('mcq_questions', 'display_order'),
-    ]);
-    let changed = false;
-    if (remoteSets !== null) {
-      this._questionSets = this._mergeById(
-        this._questionSets,
-        remoteSets.map(mcqQuestionSetFromJson)
-      );
-      changed = true;
-    }
-    if (remoteQuestions !== null) {
-      this._mcqQuestions = this._mergeById(
-        this._mcqQuestions,
-        remoteQuestions.map(lmsMcqQuestionFromJson)
-      );
-      changed = true;
-    }
-    if (changed) {
-      await this._persist();
-    }
-    return this._questionSets
-      .filter(s => s.chapterId === chapterId && (!publishedOnly || s.status === 'published'))
-      .map((s) => ({
-        ...s,
-        questionCount: this._mcqQuestions.filter((q) => q.questionSetId === s.id).length,
-      }));
+    const grouped = await this.getQuestionSetsForChapters([chapterId], publishedOnly);
+    return grouped[chapterId] ?? [];
   }
 
   async attachChapterLanguage(chapterId: string, mediumId: string): Promise<McqQuestionSet> {
@@ -660,17 +810,21 @@ class LmsAdminServiceClass {
 
   async getQuestionsForSet(setId: string): Promise<LmsMcqQuestion[]> {
     await this.hydrate();
-    const remote = await this._syncFetch('mcq_questions', 'display_order');
-    if (remote !== null) {
-      this._mcqQuestions = this._mergeById(
-        this._mcqQuestions,
-        remote.map(lmsMcqQuestionFromJson)
-      );
-      await this._persist();
-    }
-    return this._mcqQuestions
-      .filter((q) => q.questionSetId === setId)
-      .sort((a, b) => a.displayOrder - b.displayOrder);
+    return cachedFetch(`lms:questions:set:${setId}`, this._readTtlMs(60_000), async () => {
+      const remote = await this._syncFetch('mcq_questions', 'display_order', {
+        eq: [['question_set_id', setId]],
+      });
+      if (remote !== null) {
+        this._mcqQuestions = [
+          ...this._mcqQuestions.filter((q) => q.questionSetId !== setId),
+          ...remote.map(lmsMcqQuestionFromJson),
+        ];
+        await this._persist();
+      }
+      return this._mcqQuestions
+        .filter((q) => q.questionSetId === setId)
+        .sort((a, b) => a.displayOrder - b.displayOrder);
+    });
   }
 
   async getPublishedQuestionsForChapter(
@@ -678,41 +832,54 @@ class LmsAdminServiceClass {
     languageCode: string
   ): Promise<LmsMcqQuestion[]> {
     await this.hydrate();
-    const [remote, remoteChapters] = await Promise.all([
-      this._syncFetch('mcq_questions', 'display_order'),
-      this._chapters.some((c) => c.id === chapterId)
-        ? Promise.resolve(null)
-        : this._syncFetch('mcq_chapters', 'display_order'),
-    ]);
-    let changed = false;
-    if (remote !== null) {
-      this._mcqQuestions = this._mergeById(
-        this._mcqQuestions,
-        remote.map(lmsMcqQuestionFromJson)
-      );
-      changed = true;
-    }
-    if (remoteChapters !== null) {
-      this._chapters = this._mergeById(
-        this._chapters,
-        remoteChapters.map(mcqChapterFromJson)
-      );
-      changed = true;
-    }
-    if (changed) {
-      await this._persist();
-    }
     const normLang = languageCode.toLowerCase();
-    const chapter = this._chapters.find((c) => c.id === chapterId);
-    const chapterPublished = Boolean(chapter?.isPublished);
-    return this._mcqQuestions
-      .filter(
-        (q) =>
-          q.chapterId === chapterId &&
-          q.language.toLowerCase() === normLang &&
-          q.status === 'published' && chapterPublished
-      )
-      .sort((a, b) => a.displayOrder - b.displayOrder);
+    return cachedFetch(`lms:questions:ch:${chapterId}:${normLang}`, this._readTtlMs(120_000), async () => {
+      const [remote, remoteChapters] = await Promise.all([
+        this._syncFetch('mcq_questions', 'display_order', {
+          eq: [
+            ['chapter_id', chapterId],
+            ['language', normLang],
+            ['status', 'published'],
+          ],
+        }),
+        this._chapters.some((c) => c.id === chapterId)
+          ? Promise.resolve(null)
+          : this._syncFetch('mcq_chapters', 'display_order', {
+              eq: [['id', chapterId]],
+            }),
+      ]);
+      let changed = false;
+      if (remote !== null) {
+        const mapped = remote.map(lmsMcqQuestionFromJson);
+        this._mcqQuestions = [
+          ...this._mcqQuestions.filter(
+            (q) => !(q.chapterId === chapterId && q.language.toLowerCase() === normLang)
+          ),
+          ...mapped,
+        ];
+        changed = true;
+      }
+      if (remoteChapters !== null) {
+        this._chapters = [
+          ...this._chapters.filter((c) => c.id !== chapterId),
+          ...remoteChapters.map(mcqChapterFromJson),
+        ];
+        changed = true;
+      }
+      if (changed) {
+        await this._persist();
+      }
+      const chapter = this._chapters.find((c) => c.id === chapterId);
+      const chapterPublished = Boolean(chapter?.isPublished);
+      return this._mcqQuestions
+        .filter(
+          (q) =>
+            q.chapterId === chapterId &&
+            q.language.toLowerCase() === normLang &&
+            q.status === 'published' && chapterPublished
+        )
+        .sort((a, b) => a.displayOrder - b.displayOrder);
+    });
   }
 
   async addMcqQuestion(q: LmsMcqQuestion): Promise<void> {
@@ -811,15 +978,17 @@ class LmsAdminServiceClass {
   // 3. Live Tests & Folders
   async getLiveTestFolders(): Promise<LiveTestFolder[]> {
     await this.hydrate();
-    const remote = await this._syncFetch('live_test_folders', 'created_at');
-    if (remote !== null) {
-      this._liveTestFolders = this._mergeById(
-        this._liveTestFolders,
-        remote.map(liveTestFolderFromJson)
-      );
-      await this._persist();
-    }
-    return [...this._liveTestFolders];
+    return cachedFetch('lms:live_test_folders', this._readTtlMs(120_000), async () => {
+      const remote = await this._syncFetch('live_test_folders', 'created_at');
+      if (remote !== null) {
+        this._liveTestFolders = this._mergeById(
+          this._liveTestFolders,
+          remote.map(liveTestFolderFromJson)
+        );
+        await this._persist();
+      }
+      return [...this._liveTestFolders];
+    });
   }
 
   async createLiveTestFolder(name: string, parentId?: string | null): Promise<LiveTestFolder> {
@@ -888,29 +1057,53 @@ class LmsAdminServiceClass {
 
   async getLiveTests(): Promise<LmsLiveTest[]> {
     await this.hydrate();
-    const [remoteTests, remoteQs] = await Promise.all([
-      this._syncFetch('lms_live_tests', 'created_at'),
-      this._syncFetch('live_test_questions', 'display_order'),
-    ]);
-    let changed = false;
-    if (remoteTests !== null) {
-      this._liveTests = this._mergeById(this._liveTests, remoteTests.map(lmsLiveTestFromJson));
-      changed = true;
-    }
-    if (remoteQs !== null) {
-      this._liveTestQuestions = this._mergeById(
-        this._liveTestQuestions,
-        remoteQs.map(lmsLiveTestQuestionFromJson)
-      );
-      changed = true;
-    }
-    if (changed) await this._persist();
+    return cachedFetch('lms:live_tests', this._readTtlMs(60_000), async () => {
+      const remoteTests = await this._syncFetch('lms_live_tests', 'created_at');
+      let changed = false;
+      if (remoteTests !== null) {
+        this._liveTests = this._mergeById(this._liveTests, remoteTests.map(lmsLiveTestFromJson));
+        changed = true;
+      }
 
-    return this._liveTests.map((t) => ({
-      ...t,
-      questionCount: this._liveTestQuestions.filter((q) => q.testId === t.id).length,
-      attemptsCount: this._liveTestSubmissions.filter((s) => s.testId === t.id).length,
-    }));
+      let rpcCounts: Map<string, number> | null = null;
+      if (SupabaseService.client && this._liveTestCountsRpcAvailable) {
+        try {
+          const { data, error } = await SupabaseService.client.rpc('get_live_test_question_counts');
+          if (error) {
+            if (this._isMissingRpcError(error)) {
+              this._liveTestCountsRpcAvailable = false;
+            }
+          } else if (Array.isArray(data) && data.length > 0) {
+            rpcCounts = new Map();
+            for (const row of data) {
+              rpcCounts.set(String(row.test_id), Number(row.question_count ?? 0));
+            }
+          }
+        } catch {
+          this._liveTestCountsRpcAvailable = false;
+        }
+      }
+
+      if (!rpcCounts) {
+        const remoteQs = await this._syncFetch('live_test_questions', 'display_order');
+        if (remoteQs !== null) {
+          this._liveTestQuestions = this._mergeById(
+            this._liveTestQuestions,
+            remoteQs.map(lmsLiveTestQuestionFromJson)
+          );
+          changed = true;
+        }
+      }
+      if (changed) await this._persist();
+
+      return this._liveTests.map((t) => ({
+        ...t,
+        questionCount: rpcCounts
+          ? rpcCounts.get(t.id) ?? 0
+          : this._liveTestQuestions.filter((q) => q.testId === t.id).length,
+        attemptsCount: this._liveTestSubmissions.filter((s) => s.testId === t.id).length,
+      }));
+    });
   }
 
   async createLiveTest(params: {
@@ -1005,17 +1198,19 @@ class LmsAdminServiceClass {
 
   async getLiveTestQuestions(testId: string): Promise<LmsLiveTestQuestion[]> {
     await this.hydrate();
-    const remote = await this._syncFetch('live_test_questions', 'display_order');
-    if (remote !== null) {
-      this._liveTestQuestions = this._mergeById(
-        this._liveTestQuestions,
-        remote.map(lmsLiveTestQuestionFromJson)
-      );
-      await this._persist();
-    }
-    return this._liveTestQuestions
-      .filter((q) => q.testId === testId)
-      .sort((a, b) => a.displayOrder - b.displayOrder);
+    return cachedFetch(`lms:live_test_q:${testId}`, this._readTtlMs(60_000), async () => {
+      const remote = await this._syncFetch('live_test_questions', 'display_order', { testId });
+      if (remote !== null) {
+        this._liveTestQuestions = [
+          ...this._liveTestQuestions.filter((q) => q.testId !== testId),
+          ...remote.map(lmsLiveTestQuestionFromJson),
+        ];
+        await this._persist();
+      }
+      return this._liveTestQuestions
+        .filter((q) => q.testId === testId)
+        .sort((a, b) => a.displayOrder - b.displayOrder);
+    });
   }
 
   async addLiveTestQuestion(q: LmsLiveTestQuestion): Promise<void> {
@@ -1088,12 +1283,14 @@ class LmsAdminServiceClass {
 
   async getLiveTestSubmissions(testId: string): Promise<LmsLiveTestSubmission[]> {
     await this.hydrate();
-    const remote = await this._syncFetch('lms_live_test_submissions', 'submitted_at');
+    const remote = await this._syncFetch('lms_live_test_submissions', 'submitted_at', {
+      eq: [['test_id', testId]],
+    });
     if (remote !== null) {
-      this._liveTestSubmissions = this._mergeById(
-        this._liveTestSubmissions,
-        remote.map(lmsLiveTestSubmissionFromJson)
-      );
+      this._liveTestSubmissions = [
+        ...this._liveTestSubmissions.filter((s) => s.testId !== testId),
+        ...remote.map(lmsLiveTestSubmissionFromJson),
+      ];
       await this._persist();
     }
     return this._liveTestSubmissions
@@ -1106,11 +1303,42 @@ class LmsAdminServiceClass {
       .map((s, idx) => ({ ...s, rank: idx + 1 }));
   }
 
+  async getUserLiveTestSubmissions(userId: string): Promise<LmsLiveTestSubmission[]> {
+    await this.hydrate();
+    if (!userId) return [];
+    return cachedFetch(`lms:live_test_subs:user:${userId}`, this._readTtlMs(30_000), async () => {
+      const remote = await this._syncFetch('lms_live_test_submissions', 'submitted_at', {
+        eq: [['user_id', userId]],
+      });
+      if (remote !== null) {
+        const mapped = remote.map(lmsLiveTestSubmissionFromJson);
+        this._liveTestSubmissions = [
+          ...this._liveTestSubmissions.filter((s) => s.userId !== userId),
+          ...mapped,
+        ];
+        await this._persist();
+        return mapped;
+      }
+      return this._liveTestSubmissions.filter((s) => s.userId === userId);
+    });
+  }
+
   async hasUserSubmittedLiveTest(
     testId: string,
     user?: { id?: string | null; email?: string | null; phoneNumber?: string | null } | null
   ): Promise<LmsLiveTestSubmission | null> {
     await this.hydrate();
+    if (user?.id && SupabaseService.client) {
+      const { data, error } = await SupabaseService.client
+        .from('lms_live_test_submissions')
+        .select('*')
+        .eq('test_id', testId)
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (!error) {
+        return data ? lmsLiveTestSubmissionFromJson(data) : null;
+      }
+    }
     const subs = await this.getLiveTestSubmissions(testId);
     const match = subs.find(
       (s) =>
@@ -1133,12 +1361,14 @@ class LmsAdminServiceClass {
   // 4. Notes & Folders
   async getNoteFolders(): Promise<NoteFolder[]> {
     await this.hydrate();
-    const remote = await this._syncFetch('note_folders', 'created_at');
-    if (remote !== null) {
-      this._noteFolders = this._mergeById(this._noteFolders, remote.map(noteFolderFromJson));
-      await this._persist();
-    }
-    return [...this._noteFolders];
+    return cachedFetch('lms:note_folders', this._readTtlMs(120_000), async () => {
+      const remote = await this._syncFetch('note_folders', 'created_at');
+      if (remote !== null) {
+        this._noteFolders = this._mergeById(this._noteFolders, remote.map(noteFolderFromJson));
+        await this._persist();
+      }
+      return [...this._noteFolders];
+    });
   }
 
   async createNoteFolder(name: string, parentId?: string | null): Promise<NoteFolder> {
@@ -1205,20 +1435,50 @@ class LmsAdminServiceClass {
 
   async getNotes(): Promise<PdfMaterial[]> {
     await this.hydrate();
-    const remote = await this._syncFetch('pdf_materials', 'created_at');
-    if (remote !== null) {
-      this._pdfMaterials = this._mergeById(
-        this._pdfMaterials,
-        remote.map(pdfMaterialFromJson)
-      );
-      await this._persist();
+    return cachedFetch('lms:notes', this._readTtlMs(60_000), async () => {
+      const remote = await this._syncFetch('pdf_materials', 'created_at');
+      if (remote !== null) {
+        this._pdfMaterials = this._mergeById(
+          this._pdfMaterials,
+          remote.map(pdfMaterialFromJson)
+        );
+        await this._persist();
+      }
+      // Return metadata immediately — sign Storage URLs lazily only when a student opens/downloads a PDF.
+      return this._pdfMaterials.map((note) => ({ ...note }));
+    });
+  }
+
+  async resolveNoteSignedUrl(note: {
+    storagePath?: string | null;
+    pdfUrl?: string | null;
+    allowDownload?: boolean;
+    isPreviewable?: boolean;
+  }): Promise<string> {
+    const direct = note.pdfUrl?.trim() || '';
+    if (direct && (/^https?:\/\//i.test(direct) || direct.startsWith('data:') || direct.startsWith('blob:') || direct.startsWith('file:'))) {
+      return direct;
     }
-    return Promise.all(this._pdfMaterials.map(async note => {
-      if (!note.storagePath || !SupabaseService.client || (!AuthService.isAdmin && !note.isPreviewable && !note.allowDownload)) return note;
-      const { data, error } = await SupabaseService.client.storage.from('study-materials').createSignedUrl(note.storagePath, 3600);
-      if (error) throw new Error('Could not open PDF: ' + error.message);
-      return { ...note, pdfUrl: data.signedUrl };
-    }));
+    const storagePath = note.storagePath?.trim() || '';
+    if (!storagePath) return direct;
+    const cached = this._signedUrlCache.get(storagePath);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.url;
+    }
+    const client = SupabaseService.client;
+    if (!client) throw new Error('Sign in to open this PDF.');
+    if (!AuthService.isAdmin && note.isPreviewable === false && note.allowDownload === false) {
+      throw new Error('This PDF is currently restricted.');
+    }
+    const { data, error } = await client.storage.from('study-materials').createSignedUrl(storagePath, 3600);
+    if (error || !data?.signedUrl) {
+      throw new Error('Could not open PDF: ' + (error?.message || 'Unknown error'));
+    }
+    this._signedUrlCache.set(storagePath, {
+      url: data.signedUrl,
+      expiresAt: Date.now() + 45 * 60_000,
+    });
+    return data.signedUrl;
   }
 
   private async _preparePdf(note: PdfMaterial): Promise<PdfMaterial> {
@@ -1306,7 +1566,10 @@ class LmsAdminServiceClass {
 
   // 5. Students Directory
   async getStudentsDirectory(): Promise<LmsStudentSummary[]> {
-    const remote = await this._syncFetch('profiles');
+    const remote = await this._syncFetch('profiles', 'created_at', {
+      ascending: false,
+      limit: 200,
+    });
     this._localUsers = (remote ?? []).map(p => ({ ...p, name: p.full_name, phone: p.phone_number }));
     return this._localUsers.map((u) => {
       const uidStr = String(u.id);

@@ -162,25 +162,54 @@ function Gate() {
     const client = SupabaseService.client;
     if (!ready || !user || !client) return;
     let live = true;
+    let confirmed = false;
+    const denyError = (msg: string) => Object.assign(new Error(msg), { authDenied: true });
     const check = async () => {
       const { data, error: authError } = await client.auth.getUser();
-      if (authError || data.user?.id !== user.id ||
-          data.user.email?.toLowerCase() !== AppConstants.authorizedAdminEmail.toLowerCase()) throw new Error();
+      if (authError) {
+        if ((authError as any).status === 401 || (authError as any).status === 403) {
+          throw denyError('Administrator session expired.');
+        }
+        throw authError;
+      }
+      if (data.user?.id !== user.id ||
+          data.user.email?.toLowerCase() !== AppConstants.authorizedAdminEmail.toLowerCase()) {
+        throw denyError('Unauthorized account.');
+      }
       const { data: verifiedToken, error: tokenError } = await client.auth.getClaims();
       const claims = verifiedToken?.claims;
-      if (tokenError || claims?.sub !== user.id ||
+      if (tokenError) {
+        if ((tokenError as any).status === 401 || (tokenError as any).status === 403) {
+          throw denyError('Administrator session expired.');
+        }
+        throw tokenError;
+      }
+      if (claims?.sub !== user.id ||
           !claims.amr?.some(entry => (typeof entry === 'string' ? entry : entry.method) === 'password')) {
-        throw new Error('Password sign-in required');
+        throw denyError('Password sign-in required');
       }
       const { data: allowed, error: roleError } = await client.rpc('is_admin');
-      if (roleError || allowed !== true) throw new Error('denied');
+      if (roleError) {
+        if ((roleError as any).status === 401 || (roleError as any).status === 403 || roleError.code === '42501') {
+          throw denyError('Administrator access denied.');
+        }
+        throw roleError;
+      }
+      if (allowed !== true) throw denyError('denied');
+      confirmed = true;
       if (live) { setError(''); setVerified(user.id); }
     };
-    const verify = () => check().catch(() => { if (live) { setVerified(''); setError('Administrator access could not be verified. Sign in with an authorised account or retry.'); } });
+    const verify = () => check().catch((err: any) => {
+      if (!live) return;
+      // Only lock out an already-verified admin on explicit auth denial, not transient network hiccups.
+      if (!confirmed || err?.authDenied) {
+        setVerified('');
+        setError('Administrator access could not be verified. Sign in with an authorised account or retry.');
+      }
+    });
     void verify();
-    const interval = setInterval(verify, 60000);
-    window.addEventListener('focus', verify);
-    return () => { live = false; clearInterval(interval); window.removeEventListener('focus', verify); };
+    const interval = setInterval(verify, 300_000);
+    return () => { live = false; clearInterval(interval); };
   }, [ready, user?.id]);
 
   if (error) return <View style={styles.center}>

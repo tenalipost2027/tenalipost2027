@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,6 +15,7 @@ const tasks = [
   { route: 'AdminAnnouncements', title: 'Send a notice', hint: 'A message in student notifications', icon: 'megaphone-outline', color: '#725594', bg: '#F5EFFB' },
 ] as const;
 type Totals = { mcqs: number; videos: number; pdfs: number; tests: number; students: number; published: number; drafts: number };
+let overviewRpcAvailable = true;
 
 export function AdminOverview() {
   const nav = useNavigation<any>();
@@ -22,29 +23,57 @@ export function AdminOverview() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [updated, setUpdated] = useState('');
+  const lastRefreshAt = useRef(0);
   const refresh = useCallback(async () => {
     const client = SupabaseService.client;
     if (!client) return;
+    lastRefreshAt.current = Date.now();
     setLoading(true);
     try {
-      const queries = [
-        client.from('mcq_questions').select('id', { count: 'exact', head: true }),
-        client.from('videos').select('id', { count: 'exact', head: true }),
-        client.from('pdf_materials').select('id', { count: 'exact', head: true }),
-        client.from('lms_live_tests').select('id', { count: 'exact', head: true }),
-        client.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'student').neq('email', 'tenalipost2027@gmail.com'),
-        client.from('mcq_questions').select('id', { count: 'exact', head: true }).eq('status', 'published'),
-        client.from('videos').select('id', { count: 'exact', head: true }).eq('is_published', true),
-        client.from('pdf_materials').select('id', { count: 'exact', head: true }).eq('is_published', true),
-        client.from('lms_live_tests').select('id', { count: 'exact', head: true }).eq('status', 'published'),
-        client.from('lms_live_tests').select('id', { count: 'exact', head: true }).eq('status', 'draft'),
-      ];
-      const result = await Promise.all(queries);
-      const failed = result.find(row => row.error);
-      if (failed?.error) throw failed.error;
-      const n = result.map(row => row.count ?? 0);
-      setTotals({ mcqs: n[0], videos: n[1], pdfs: n[2], tests: n[3], students: n[4],
-        published: n[5] + n[6] + n[7] + n[8], drafts: (n[0] - n[5]) + (n[1] - n[6]) + (n[2] - n[7]) + n[9] });
+      let nextTotals: Totals | null = null;
+      if (overviewRpcAvailable) {
+        const rpc = await client.rpc('get_admin_overview_counts');
+        if (rpc.error) {
+          const msg = String(rpc.error.message || '').toLowerCase();
+          if (rpc.error.code === 'PGRST202' || rpc.error.code === '42883' || msg.includes('could not find the function') || msg.includes('does not exist')) {
+            overviewRpcAvailable = false;
+          }
+        } else if (rpc.data && typeof rpc.data === 'object') {
+          const row: any = Array.isArray(rpc.data) ? rpc.data[0] : rpc.data;
+          if (row) {
+            nextTotals = {
+              mcqs: Number(row.mcqs ?? 0),
+              videos: Number(row.videos ?? 0),
+              pdfs: Number(row.pdfs ?? 0),
+              tests: Number(row.tests ?? 0),
+              students: Number(row.students ?? 0),
+              published: Number(row.published ?? 0),
+              drafts: Number(row.drafts ?? 0),
+            };
+          }
+        }
+      }
+      if (!nextTotals) {
+        const queries = [
+          client.from('mcq_questions').select('id', { count: 'exact', head: true }),
+          client.from('videos').select('id', { count: 'exact', head: true }),
+          client.from('pdf_materials').select('id', { count: 'exact', head: true }),
+          client.from('lms_live_tests').select('id', { count: 'exact', head: true }),
+          client.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'student').neq('email', 'tenalipost2027@gmail.com'),
+          client.from('mcq_questions').select('id', { count: 'exact', head: true }).eq('status', 'published'),
+          client.from('videos').select('id', { count: 'exact', head: true }).eq('is_published', true),
+          client.from('pdf_materials').select('id', { count: 'exact', head: true }).eq('is_published', true),
+          client.from('lms_live_tests').select('id', { count: 'exact', head: true }).eq('status', 'published'),
+          client.from('lms_live_tests').select('id', { count: 'exact', head: true }).eq('status', 'draft'),
+        ];
+        const result = await Promise.all(queries);
+        const failed = result.find(row => row.error);
+        if (failed?.error) throw failed.error;
+        const n = result.map(row => row.count ?? 0);
+        nextTotals = { mcqs: n[0], videos: n[1], pdfs: n[2], tests: n[3], students: n[4],
+          published: n[5] + n[6] + n[7] + n[8], drafts: (n[0] - n[5]) + (n[1] - n[6]) + (n[2] - n[7]) + n[9] };
+      }
+      setTotals(nextTotals);
       setUpdated(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
       setError('');
     } catch (e: any) { setError(e.message || 'Could not load the dashboard.'); }
@@ -55,7 +84,8 @@ export function AdminOverview() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     return DataSync.subscribe(() => {
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => { void refresh(); }, 500);
+      const wait = Math.max(1000, 10_000 - (Date.now() - lastRefreshAt.current));
+      timer = setTimeout(() => { void refresh(); }, wait);
     });
   }, [refresh]);
   const bars = totals ? [

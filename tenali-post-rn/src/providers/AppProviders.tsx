@@ -33,103 +33,111 @@ const TABLE_TOPIC_MAP: Array<[string, DataSyncTopic]> = [
   ['settings', 'settings'],
 ];
 
-const LiveSyncBridge: React.FC = () => {
+const LiveSyncBridge: React.FC<{ adminMode: boolean }> = ({ adminMode }) => {
   useEffect(() => {
     let lastResumeEmitAt = Date.now();
     let realtimeSubscribed = false;
+    const resumeThrottleMs = adminMode ? 60_000 : 120_000;
 
     const refreshLocalAndNotify = async (topic: DataSyncTopic = 'all') => {
       const now = Date.now();
-      if (topic === 'all' && now - lastResumeEmitAt < 60_000) return;
+      if (topic === 'all' && now - lastResumeEmitAt < resumeThrottleMs) return;
       lastResumeEmitAt = now;
-      await Promise.all([
-        AdminService.reloadFromStorage(),
-        LmsAdminService.reloadFromStorage(),
-      ]);
+      if (adminMode) {
+        await Promise.all([
+          AdminService.reloadFromStorage(),
+          LmsAdminService.reloadFromStorage(),
+        ]);
+      }
       DataSync.emit(topic);
     };
 
     const appStateSub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        refreshLocalAndNotify('all');
+        void refreshLocalAndNotify('all');
       }
     });
 
     const onVisibilityChange = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-        refreshLocalAndNotify('all');
+        void refreshLocalAndNotify('all');
       }
     };
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
 
-    // Only poll as a 5-minute fallback when Realtime is disconnected.
-    let refreshing = false;
-    const poll = setInterval(() => {
-      if (
-        realtimeSubscribed ||
-        refreshing ||
-        AppState.currentState === 'background' ||
-        (Platform.OS === 'web' && document.visibilityState === 'hidden')
-      ) {
-        return;
-      }
-      refreshing = true;
-      try { DataSync.emit('all'); } finally { refreshing = false; }
-    }, 300_000);
-
+    // Student devices do NOT open Realtime WebSockets or run idle background polls.
+    // This prevents exhausting Supabase Realtime connection limits (500 on Pro) and WAL/RLS Disk IO at 5k+ users.
+    // Students get fresh data on mount (TTL-cached), foreground resume (>2 min), and pull-to-refresh.
+    let poll: ReturnType<typeof setInterval> | null = null;
     let channel: any = null;
     let attachedClient: any = null;
     let retryTimer: ReturnType<typeof setInterval> | null = null;
     let disposed = false;
 
-    const tryAttachRealtime = () => {
-      if (disposed || channel) return;
-      const client = SupabaseService.client;
-      if (!client) return;
-      try {
-        attachedClient = client;
-        channel = client.channel('tenali-live-sync');
-        for (const [table, topic] of TABLE_TOPIC_MAP) {
-          channel = channel.on(
-            'postgres_changes',
-            { event: '*', schema: 'public', table },
-            () => {
-              DataSync.emit(topic);
-            }
-          );
+    if (adminMode) {
+      let refreshing = false;
+      poll = setInterval(() => {
+        if (
+          realtimeSubscribed ||
+          refreshing ||
+          AppState.currentState === 'background' ||
+          (Platform.OS === 'web' && document.visibilityState === 'hidden')
+        ) {
+          return;
         }
-        channel.subscribe((status: string) => {
-          realtimeSubscribed = status === 'SUBSCRIBED';
-        });
-        if (retryTimer) {
-          clearInterval(retryTimer);
-          retryTimer = null;
-        }
-      } catch {
-        channel = null;
-      }
-    };
+        refreshing = true;
+        try { DataSync.emit('all'); } finally { refreshing = false; }
+      }, 300_000);
 
-    tryAttachRealtime();
-    if (!channel) {
-      let attempts = 0;
-      retryTimer = setInterval(() => {
-        attempts += 1;
-        tryAttachRealtime();
-        if (channel || attempts >= 20) {
+      const tryAttachRealtime = () => {
+        if (disposed || channel) return;
+        const client = SupabaseService.client;
+        if (!client) return;
+        try {
+          attachedClient = client;
+          channel = client.channel('tenali-live-sync');
+          for (const [table, topic] of TABLE_TOPIC_MAP) {
+            channel = channel.on(
+              'postgres_changes',
+              { event: '*', schema: 'public', table },
+              () => {
+                DataSync.emit(topic);
+              }
+            );
+          }
+          channel.subscribe((status: string) => {
+            realtimeSubscribed = status === 'SUBSCRIBED';
+          });
           if (retryTimer) {
             clearInterval(retryTimer);
             retryTimer = null;
           }
+        } catch {
+          channel = null;
         }
-      }, 500);
+      };
+
+      tryAttachRealtime();
+      if (!channel) {
+        let attempts = 0;
+        retryTimer = setInterval(() => {
+          attempts += 1;
+          tryAttachRealtime();
+          if (channel || attempts >= 20) {
+            if (retryTimer) {
+              clearInterval(retryTimer);
+              retryTimer = null;
+            }
+          }
+        }, 500);
+      }
     }
 
     return () => {
       disposed = true;
-      clearInterval(poll);
+      if (poll) clearInterval(poll);
       if (retryTimer) {
         clearInterval(retryTimer);
         retryTimer = null;
@@ -146,7 +154,7 @@ const LiveSyncBridge: React.FC = () => {
         }
       }
     };
-  }, []);
+  }, [adminMode]);
 
   return null;
 };
@@ -161,7 +169,7 @@ export const AppProviders: React.FC<{ children: React.ReactNode; adminMode?: boo
         <LiveTestProvider>
           <NotificationProvider>
               <LmsAdminProvider adminMode={adminMode}>
-                <LiveSyncBridge />
+                <LiveSyncBridge adminMode={adminMode} />
                 {children}
               </LmsAdminProvider>
           </NotificationProvider>

@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { Alert, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRoute } from '@react-navigation/native';
 import * as ScreenCapture from 'expo-screen-capture';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -10,12 +10,18 @@ import { AppColors, AppStyles } from '../../core/theme';
 import { TenaliTopAppBar } from '../../shared/TenaliTopAppBar';
 import { StudyNote } from '../../models';
 import { useAuth } from '../../providers/AuthContext';
+import { LmsAdminService } from '../../services/lmsAdminService';
 
 export const ProtectedPdfViewerScreen: React.FC = () => {
   const route = useRoute<any>();
   const note: StudyNote | undefined = route.params?.note;
   const { user } = useAuth();
   const canDownload = Boolean(note?.allowDownload);
+  const [resolvedUrl, setResolvedUrl] = useState<string>(note?.fileUrl?.trim() || '');
+  const [resolving, setResolving] = useState<boolean>(
+    Boolean(!note?.fileUrl?.trim() && note?.storagePath?.trim())
+  );
+  const [resolveError, setResolveError] = useState<string>('');
 
   useEffect(() => {
     if (!canDownload) {
@@ -26,7 +32,41 @@ export const ProtectedPdfViewerScreen: React.FC = () => {
     };
   }, [canDownload]);
 
-  const rawUrl = note?.fileUrl?.trim() || '';
+  useEffect(() => {
+    let active = true;
+    const direct = note?.fileUrl?.trim() || '';
+    const storagePath = note?.storagePath?.trim() || '';
+    if (direct || !storagePath) {
+      setResolvedUrl(direct);
+      setResolving(false);
+      setResolveError('');
+      return () => { active = false; };
+    }
+    setResolving(true);
+    setResolveError('');
+    LmsAdminService.resolveNoteSignedUrl({
+      storagePath,
+      pdfUrl: direct,
+      allowDownload: note?.allowDownload,
+      isPreviewable: note?.isPreviewable,
+    })
+      .then((url) => {
+        if (!active) return;
+        setResolvedUrl(url);
+      })
+      .catch((e: any) => {
+        if (!active) return;
+        setResolveError(e?.message || 'Could not load this PDF.');
+      })
+      .finally(() => {
+        if (active) setResolving(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [note?.fileUrl, note?.storagePath, note?.allowDownload, note?.isPreviewable]);
+
+  const rawUrl = resolvedUrl.trim();
   const isLocalOrDataUrl =
     rawUrl.startsWith('data:') || rawUrl.startsWith('blob:') || rawUrl.startsWith('file:');
 
@@ -103,7 +143,18 @@ export const ProtectedPdfViewerScreen: React.FC = () => {
         </Text>
       </View>
 
-      {rawUrl ? (
+      {resolving ? (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={AppColors.primaryNavy} />
+          <Text style={styles.note}>Preparing secure PDF preview...</Text>
+        </View>
+      ) : resolveError ? (
+        <View style={styles.center}>
+          <Ionicons name="alert-circle-outline" size={48} color={AppColors.errorRed} />
+          <Text style={styles.title}>Unable to Open PDF</Text>
+          <Text style={styles.note}>{resolveError}</Text>
+        </View>
+      ) : rawUrl ? (
         Platform.OS === 'web' ? (
           React.createElement('iframe', {
             src: webSrc || rawUrl,

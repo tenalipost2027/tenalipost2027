@@ -34,7 +34,7 @@ export const ChapterListScreen: React.FC = () => {
     topics,
     mediums,
     loadTopics,
-    getQuestionSetsForChapter,
+    getQuestionSetsForChapters,
   } = useLmsAdmin();
 
   const [currentTopicId, setCurrentTopicId] = useState<string | null>(rootExam?.id ?? null);
@@ -84,19 +84,16 @@ export const ChapterListScreen: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    Promise.all(
-      chapters.map(async (ch) => {
-        const sets = await getQuestionSetsForChapter(ch.id, true);
-        return [ch.id, sets] as const;
+    const ids = chapters.map((ch) => ch.id);
+    if (ids.length === 0) {
+      setSetsByChapter({});
+      return () => { active = false; };
+    }
+    getQuestionSetsForChapters(ids, true)
+      .then((grouped) => {
+        if (active) setSetsByChapter(grouped);
       })
-    ).then((entries) => {
-      if (!active) return;
-      const next: Record<string, McqQuestionSet[]> = {};
-      for (const [id, sets] of entries) {
-        next[id] = sets;
-      }
-      setSetsByChapter(next);
-    });
+      .catch(() => {});
     return () => {
       active = false;
     };

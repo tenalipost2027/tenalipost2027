@@ -48,7 +48,7 @@ export const HomeScreen: React.FC<Props> = ({ onSelectTab }) => {
   const navigation = useNavigation<any>();
   const { user, isAdmin } = useAuth();
   const { liveTests, loadLiveTests } = useLiveTest();
-  const { settings, liveTests: lmsLiveTests, loadPublicSettings, loadOverview } = useLmsAdmin();
+  const { settings, liveTests: lmsLiveTests, loadPublicSettings, loadLiveTestCatalog } = useLmsAdmin();
   const { loadAnnouncements } = useNotifications();
   const [streakStats, setStreakStats] = useState<UserStreakStats>({
     loginCount: 0,
@@ -72,7 +72,7 @@ export const HomeScreen: React.FC<Props> = ({ onSelectTab }) => {
 
   const refreshHome = useCallback(async () => {
     loadPublicSettings();
-    loadOverview();
+    loadLiveTestCatalog();
     loadLiveTests();
     loadAnnouncements(user?.id, isAdmin);
     HomeBannerService.fetchActiveBanners()

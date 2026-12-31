@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { AppColors, AppStyles } from '../../core/theme';
 import { DataSync } from '../../core/utils/dataSync';
+import { invalidateCache } from '../../core/utils/readCache';
 import { TenaliTopAppBar } from '../../shared/TenaliTopAppBar';
 import { useAuth } from '../../providers/AuthContext';
 import { useLiveTest } from '../../providers/LiveTestContext';
@@ -28,7 +29,7 @@ export const LiveTestResultScreen: React.FC = () => {
   const [answerQuestions, setAnswerQuestions] = useState<LmsLiveTestQuestion[]>([]);
 
   const checkReleaseStatus = useCallback(async () => {
-    await LmsAdminService.reloadFromStorage();
+    invalidateCache(['lms:live_tests', 'lms:live_test_subs', 'lms:live_test_q', 'data:live_tests']);
     const lmsTests = await LmsAdminService.getLiveTests();
     const lmsMatch = lmsTests.find((t) => t.id === targetId);
     const isNowReleased = Boolean(

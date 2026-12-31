@@ -35,12 +35,11 @@ export const VideosScreen: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [examList, folderList, videoList] = await Promise.all([
-        DataService.getExams(),
+      const [cadreExams, folderList, videoList] = await Promise.all([
+        DataService.getCadreExams(),
         DataService.getVideoFolders(selectedExamId),
         DataService.getVideos(selectedExamId),
       ]);
-      const cadreExams = examList.filter((e) => e.code !== 'TOPIC');
       setExams(cadreExams);
       setFolders(folderList);
       setVideos(videoList);

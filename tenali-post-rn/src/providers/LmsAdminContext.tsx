@@ -37,6 +37,8 @@ interface LmsAdminContextValue {
   totalLiveTestSubmissionsCount: number;
   loadOverview: () => Promise<void>;
   loadPublicSettings: () => Promise<LmsSettings>;
+  loadLiveTestCatalog: () => Promise<void>;
+  loadNotesCatalog: () => Promise<void>;
   toggleMcqEnabled: (enabled: boolean) => Promise<void>;
   toggleLiveTestEnabled: (enabled: boolean) => Promise<void>;
   updateSettings: (next: LmsSettings) => Promise<void>;
@@ -67,6 +69,10 @@ interface LmsAdminContextValue {
     chapterId: string,
     publishedOnly?: boolean
   ) => Promise<McqQuestionSet[]>;
+  getQuestionSetsForChapters: (
+    chapterIds: string[],
+    publishedOnly?: boolean
+  ) => Promise<Record<string, McqQuestionSet[]>>;
   attachChapterLanguage: (chapterId: string, mediumId: string) => Promise<McqQuestionSet>;
   deleteChapterLanguage: (chapterId: string, mediumId: string) => Promise<void>;
   getQuestionsForSet: (setId: string) => Promise<LmsMcqQuestion[]>;
@@ -226,6 +232,32 @@ export const LmsAdminProvider: React.FC<{ children: React.ReactNode; adminMode?:
     }
   };
 
+  const loadLiveTestCatalog = async () => {
+    try {
+      const [ltf, lt] = await Promise.all([
+        LmsAdminService.getLiveTestFolders(),
+        LmsAdminService.getLiveTests(),
+      ]);
+      setLiveTestFolders(ltf);
+      setLiveTests(lt);
+    } catch (e: any) {
+      setErrorMessage(e?.message ?? String(e));
+    }
+  };
+
+  const loadNotesCatalog = async () => {
+    try {
+      const [nf, n] = await Promise.all([
+        LmsAdminService.getNoteFolders(),
+        LmsAdminService.getNotes(),
+      ]);
+      setNoteFolders(nf);
+      setNotes(n);
+    } catch (e: any) {
+      setErrorMessage(e?.message ?? String(e));
+    }
+  };
+
   const toggleMcqEnabled = async (enabled: boolean) => {
     await LmsAdminService.toggleMcqEnabled(enabled);
     setSettings((prev) => ({ ...prev, mcqEnabled: enabled }));
@@ -315,6 +347,9 @@ export const LmsAdminProvider: React.FC<{ children: React.ReactNode; adminMode?:
 
   const getQuestionSetsForChapter = (chapterId: string, publishedOnly = false) =>
     LmsAdminService.getQuestionSetsForChapter(chapterId, publishedOnly);
+
+  const getQuestionSetsForChapters = (chapterIds: string[], publishedOnly = false) =>
+    LmsAdminService.getQuestionSetsForChapters(chapterIds, publishedOnly);
 
   const attachChapterLanguage = (chapterId: string, mediumId: string) =>
     LmsAdminService.attachChapterLanguage(chapterId, mediumId);
@@ -487,6 +522,8 @@ export const LmsAdminProvider: React.FC<{ children: React.ReactNode; adminMode?:
         totalLiveTestSubmissionsCount,
         loadOverview,
         loadPublicSettings,
+        loadLiveTestCatalog,
+        loadNotesCatalog,
         toggleMcqEnabled,
         toggleLiveTestEnabled,
         updateSettings,
@@ -502,6 +539,7 @@ export const LmsAdminProvider: React.FC<{ children: React.ReactNode; adminMode?:
         deleteChapter,
         createMedium,
         getQuestionSetsForChapter,
+        getQuestionSetsForChapters,
         attachChapterLanguage,
         deleteChapterLanguage,
         getQuestionsForSet,

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DataSync } from '../core/utils/dataSync';
+import { cachedFetch } from '../core/utils/readCache';
 import { Announcement, announcementFromJson } from '../models';
 import { AuthService } from './authService';
 import { SupabaseService } from './supabaseService';
@@ -46,7 +47,8 @@ class AnnouncementServiceClass {
       return this._getLocalAnnouncements(isAdmin);
     }
 
-    try {
+    const ttl = isAdmin ? 0 : 45_000;
+    return cachedFetch(`announcements:${userId ?? 'anon'}:${isAdmin}`, ttl, async () => {
       let query = client.from('announcements').select();
       if (!isAdmin) {
         query = query.eq('is_published', true);
@@ -57,30 +59,23 @@ class AnnouncementServiceClass {
       const readIds = new Set<string>();
       const dismissedIds = new Set<string>();
       if (userId) {
-        const { data: dismissed, error: dismissalError } = await client.from('announcement_dismissals').select('announcement_id').eq('user_id', userId);
-        if (dismissalError) throw dismissalError;
-        for (const row of dismissed ?? []) dismissedIds.add(String(row.announcement_id));
-      }
-      if (userId) {
-        try {
-          const { data: readsData } = await client
-            .from('announcement_reads')
-            .select('announcement_id')
-            .eq('user_id', userId);
-          for (const row of readsData ?? []) {
+        const [dismissedRes, readsRes] = await Promise.all([
+          client.from('announcement_dismissals').select('announcement_id').eq('user_id', userId),
+          client.from('announcement_reads').select('announcement_id').eq('user_id', userId),
+        ]);
+        if (dismissedRes.error) throw dismissedRes.error;
+        for (const row of dismissedRes.data ?? []) dismissedIds.add(String(row.announcement_id));
+        if (!readsRes.error) {
+          for (const row of readsRes.data ?? []) {
             if (row.announcement_id) readIds.add(String(row.announcement_id));
           }
-        } catch {
-          // fallback to local cache
         }
       }
 
       return (data ?? []).filter((json: any) => !dismissedIds.has(String(json.id))).map((json: any) =>
         announcementFromJson(json, readIds.has(String(json.id ?? '')))
       );
-    } catch (e) {
-      throw e;
-    }
+    });
   }
 
   private _getLocalAnnouncements(isAdmin: boolean): Announcement[] {

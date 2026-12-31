@@ -28,36 +28,38 @@ export const LiveTestsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { user } = useAuth();
   const { liveTests, isLoading, errorMessage, loadLiveTests, startLiveTest } = useLiveTest();
-  const { liveTestFolders, liveTests: lmsLiveTests, loadOverview } = useLmsAdmin();
+  const { liveTestFolders, liveTests: lmsLiveTests, loadLiveTestCatalog } = useLmsAdmin();
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [userSubsByTest, setUserSubsByTest] = useState<Record<string, LiveTestSubmission>>({});
 
   const refreshAll = useCallback(async () => {
-    await Promise.all([loadLiveTests(), loadOverview()]);
-    const tests = await LmsAdminService.getLiveTests();
+    const [, , mySubs] = await Promise.all([
+      loadLiveTests(),
+      loadLiveTestCatalog(),
+      user?.id
+        ? LmsAdminService.getUserLiveTestSubmissions(user.id).catch(() => [])
+        : Promise.resolve([]),
+    ]);
     const map: Record<string, LiveTestSubmission> = {};
-    for (const t of tests) {
-      const mine = await LmsAdminService.hasUserSubmittedLiveTest(t.id, user);
-      if (mine) {
-        map[t.id] = {
-          id: mine.id,
-          testId: mine.testId,
-          studentName: mine.studentName,
-          phoneNumber: mine.phoneNumber,
-          marksObtained: mine.marksObtained,
-          totalMarks: mine.totalQuestions,
-          correctCount: mine.correctCount,
-          wrongCount: mine.wrongCount,
-          skippedCount: Math.max(0, mine.totalQuestions - mine.attemptedCount),
-          percentage: mine.percentage,
-          rank: mine.rank,
-          answers: mine.answers,
-          submittedAt: mine.submittedAt,
-        };
-      }
+    for (const mine of mySubs) {
+      map[mine.testId] = {
+        id: mine.id,
+        testId: mine.testId,
+        studentName: mine.studentName,
+        phoneNumber: mine.phoneNumber,
+        marksObtained: mine.marksObtained,
+        totalMarks: mine.totalQuestions,
+        correctCount: mine.correctCount,
+        wrongCount: mine.wrongCount,
+        skippedCount: Math.max(0, mine.totalQuestions - mine.attemptedCount),
+        percentage: mine.percentage,
+        rank: mine.rank,
+        answers: mine.answers,
+        submittedAt: mine.submittedAt,
+      };
     }
     setUserSubsByTest(map);
-  }, [user?.id, user?.email, user?.phoneNumber]);
+  }, [user?.id]);
 
   useEffect(() => {
     refreshAll();

@@ -1,3 +1,5 @@
+import { invalidateCacheForTopic } from './readCache';
+
 export type DataSyncTopic =
   | 'all'
   | 'exams'
@@ -53,6 +55,7 @@ class DataSyncBus {
   }
 
   private _notifyLocal(topic: DataSyncTopic) {
+    invalidateCacheForTopic(topic);
     this._version++;
     for (const listener of this._listeners) {
       try {

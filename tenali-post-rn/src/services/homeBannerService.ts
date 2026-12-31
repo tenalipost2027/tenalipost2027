@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SupabaseService } from './supabaseService';
 import { DataSync } from '../core/utils/dataSync';
+import { cachedFetch, invalidateCache } from '../core/utils/readCache';
 
 export type HomeBannerCategory = 'topper' | 'festival' | 'announcement';
 export type HomeBannerActionType = 'none' | 'url' | 'screen';
@@ -30,6 +31,7 @@ export interface CreateHomeBannerInput {
 }
 
 const BUCKET_NAME = 'home-banners';
+const MAX_BANNER_BYTES = 5 * 1024 * 1024;
 const LOCAL_BANNERS_KEY = '@tenali_home_banners_v1';
 
 function mapRow(row: any): HomeBanner {
@@ -113,27 +115,29 @@ function isFallbackableError(err: any): boolean {
 
 export const HomeBannerService = {
   async fetchActiveBanners(): Promise<HomeBanner[]> {
-    const client = SupabaseService.client;
-    if (client) {
-      try {
-        const { data, error } = await client
-          .from('home_banners')
-          .select('*')
-          .eq('is_active', true)
-          .order('display_order', { ascending: true })
-          .order('created_at', { ascending: false });
-        if (!error && data) {
-          const mapped = data.map(mapRow);
-          return mapped;
+    return cachedFetch('home_banners:active', 120_000, async () => {
+      const client = SupabaseService.client;
+      if (client) {
+        try {
+          const { data, error } = await client
+            .from('home_banners')
+            .select('*')
+            .eq('is_active', true)
+            .order('display_order', { ascending: true })
+            .order('created_at', { ascending: false });
+          if (!error && data) {
+            const mapped = data.map(mapRow);
+            return mapped;
+          }
+        } catch {
+          // Fallback to local
         }
-      } catch {
-        // Fallback to local
       }
-    }
-    const local = await readLocalBanners();
-    return local
-      .filter((b) => b.isActive)
-      .sort((a, b) => a.displayOrder - b.displayOrder);
+      const local = await readLocalBanners();
+      return local
+        .filter((b) => b.isActive)
+        .sort((a, b) => a.displayOrder - b.displayOrder);
+    });
   },
 
   async fetchAllBanners(): Promise<HomeBanner[]> {
@@ -181,6 +185,18 @@ export const HomeBannerService = {
     } else {
       const response = await fetch(params.uri);
       body = await response.arrayBuffer();
+    }
+
+    const byteLength = typeof body?.size === 'number'
+      ? body.size
+      : typeof body?.byteLength === 'number'
+        ? body.byteLength
+        : 0;
+    if (byteLength > MAX_BANNER_BYTES) {
+      throw new Error('Choose a banner image smaller than 5 MB.');
+    }
+    if (!contentType.toLowerCase().startsWith('image/')) {
+      throw new Error('Choose a valid image file for the banner.');
     }
 
     let { error: uploadError } = await client.storage
@@ -237,6 +253,7 @@ export const HomeBannerService = {
         const created = mapRow(data);
         const local = await readLocalBanners();
         await writeLocalBanners([created, ...local.filter((b) => b.id !== created.id)]);
+        invalidateCache('home_banners:');
         DataSync.emit('all');
         return created;
       }
@@ -264,6 +281,7 @@ export const HomeBannerService = {
     await writeLocalBanners(
       local.map((b) => (b.id === id ? { ...b, isActive } : b))
     );
+    invalidateCache('home_banners:');
     DataSync.emit('all');
   },
 
@@ -282,6 +300,7 @@ export const HomeBannerService = {
     }
     const local = await readLocalBanners();
     await writeLocalBanners(local.filter((b) => b.id !== banner.id));
+    invalidateCache('home_banners:');
     DataSync.emit('all');
   },
 };

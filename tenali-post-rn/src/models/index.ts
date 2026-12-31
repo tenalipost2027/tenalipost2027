@@ -228,11 +228,13 @@ export interface StudyNote {
   title: string;
   description: string;
   fileUrl: string;
+  storagePath?: string | null;
   fileSize?: string | null;
   pageCount: number;
   languageCode: string;
   isFree: boolean;
   allowDownload?: boolean;
+  isPreviewable?: boolean;
 }
 
 export function studyNoteFromJson(json: Record<string, any>): StudyNote {

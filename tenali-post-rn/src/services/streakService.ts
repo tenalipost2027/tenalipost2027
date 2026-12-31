@@ -159,8 +159,19 @@ export const StreakService = {
   },
 
   async recordDailyVisit(userId?: string | null): Promise<UserStreakStats> {
-    const current = await this.getStats(userId);
     const todayKey = getLocalDateKey();
+    try {
+      const raw = await AsyncStorage.getItem(storageKey(userId));
+      if (raw) {
+        const local: UserStreakStats = { ...DEFAULT_STATS, ...JSON.parse(raw) };
+        if (local.lastActiveDate === todayKey && local.loginCount > 0) {
+          return local;
+        }
+      }
+    } catch {
+      // Fallback to getStats below
+    }
+    const current = await this.getStats(userId);
     if (current.lastActiveDate === todayKey && current.loginCount > 0) {
       return current;
     }

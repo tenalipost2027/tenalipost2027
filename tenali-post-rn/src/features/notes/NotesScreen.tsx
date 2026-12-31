@@ -18,7 +18,7 @@ import { useLmsAdmin } from '../../providers/LmsAdminContext';
 
 export const NotesScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const { noteFolders, notes: lmsNotes, errorMessage, loadOverview } = useLmsAdmin();
+  const { noteFolders, notes: lmsNotes, errorMessage, loadNotesCatalog } = useLmsAdmin();
   const [selectedExamId] = useState('mts');
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [notes, setNotes] = useState<StudyNote[]>([]);
@@ -31,7 +31,7 @@ export const NotesScreen: React.FC = () => {
     try {
       const [list] = await Promise.all([
         DataService.getNotes(selectedExamId),
-        loadOverview(),
+        loadNotesCatalog(),
       ]);
       setNotes(list);
     } catch { setLoadError('Unable to load study materials. Please check your connection.'); } finally {
@@ -95,11 +95,13 @@ export const NotesScreen: React.FC = () => {
         title: m.title,
         description: m.description || 'Protected Study Material',
         fileUrl: m.pdfUrl,
+        storagePath: m.storagePath || null,
         fileSize: m.fileSize,
         pageCount: m.pagesCount,
         languageCode: m.mediumCode || 'en',
         isFree: m.isFree,
         allowDownload: m.allowDownload,
+        isPreviewable: m.isPreviewable,
       }));
     return currentFolderId === null ? [...notes, ...lmsFiltered] : lmsFiltered;
   }, [notes, lmsNotes, currentFolderId, selectedExamId]);
