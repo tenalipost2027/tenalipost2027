@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  BackHandler,
   ActivityIndicator,
   Image,
   ScrollView,
@@ -60,6 +61,23 @@ export const VideosScreen: React.FC = () => {
     useCallback(() => {
       loadData();
     }, [loadData])
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!selectedFolderId) return undefined;
+      const onBackPress = () => {
+        setSelectedFolderId(
+          selectedFolderId === UNCATEGORIZED_FOLDER_ID
+            ? null
+            : folders.find((folder) => folder.id === selectedFolderId)?.parentFolderId ?? null
+        );
+        setSearchQuery('');
+        return true;
+      };
+      const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => subscription.remove();
+    }, [selectedFolderId, folders])
   );
 
   useEffect(() => {

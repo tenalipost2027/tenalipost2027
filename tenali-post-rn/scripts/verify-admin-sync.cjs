@@ -64,11 +64,11 @@ function environment() {
 async function main() {
   const e = environment();
   const service = e.load('src/services/lmsAdminService.ts').LmsAdminService;
-  const settings = { mcqEnabled: false, liveTestEnabled: true, maintenanceMode: false,
+  const settings = { mcqEnabled: false, liveTestEnabled: true, notesEnabled: true, videosEnabled: true, maintenanceMode: false,
     liveNotificationEnabled: true, liveNotificationText: 'New lesson', liveNotificationLink: 'https://example.invalid' };
   await service.updateSettings(settings);
   const write = e.calls.find(c => c.table === 'settings' && c.action === 'upsert');
-  assert.equal(write.payload.length, 6, 'all settings must reach the server');
+  assert.equal(write.payload.length, 8, 'all settings must reach the server');
   assert.equal(write.payload.find(p => p.key === 'mcq_enabled').value, 'false');
 
   e.faults.set('settings:upsert', { message: 'RLS denied' });

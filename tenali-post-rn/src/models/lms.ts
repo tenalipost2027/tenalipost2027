@@ -1,6 +1,8 @@
 export interface LmsSettings {
   mcqEnabled: boolean;
   liveTestEnabled: boolean;
+  notesEnabled: boolean;
+  videosEnabled: boolean;
   maintenanceMode: boolean;
   liveNotificationEnabled: boolean;
   liveNotificationText: string;
@@ -10,6 +12,8 @@ export interface LmsSettings {
 export const defaultLmsSettings: LmsSettings = {
   mcqEnabled: true,
   liveTestEnabled: true,
+  notesEnabled: true,
+  videosEnabled: true,
   maintenanceMode: false,
   liveNotificationEnabled: false,
   liveNotificationText: '',
@@ -28,6 +32,8 @@ export function lmsSettingsFromKeyValueRows(rows: any[]): LmsSettings {
   return {
     mcqEnabled: map.mcq_enabled !== 'false',
     liveTestEnabled: map.live_test_enabled !== 'false',
+    notesEnabled: map.notes_enabled !== 'false',
+    videosEnabled: map.videos_enabled !== 'false',
     maintenanceMode: map.maintenance_mode === 'true',
     liveNotificationEnabled: map.live_notification_enabled === 'true',
     liveNotificationText: map.live_notification_text ?? '',

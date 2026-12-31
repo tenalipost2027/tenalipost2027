@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, BackHandler, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { PushService } from '../../services/pushService';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppColors } from '../../core/theme';
@@ -33,6 +33,26 @@ export const MainNavScreen: React.FC = () => {
   const { liveTests, loadLiveTests } = useLiveTest();
   const { settings, liveTests: lmsLiveTests, loadPublicSettings, loadLiveTestCatalog } = useLmsAdmin();
   const blinkAnim = useRef(new Animated.Value(1)).current;
+
+  // MainNav is a single stack route containing the tabs. On Android there is no
+  // stack history while a tab is open, so handle Back before the OS exits the app.
+  useFocusEffect(
+    React.useCallback(() => {
+      const onBackPress = () => {
+        if (drawerOpen) {
+          setDrawerOpen(false);
+          return true;
+        }
+        if (activeTab !== 'HomeTab') {
+          setActiveTab('HomeTab');
+          return true;
+        }
+        return false;
+      };
+      const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => subscription.remove();
+    }, [activeTab, drawerOpen])
+  );
 
   useEffect(() => {
     loadLiveTests();
@@ -78,10 +98,10 @@ export const MainNavScreen: React.FC = () => {
 
   const tabs: { key: TabKey; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
     { key: 'HomeTab', label: 'Home', icon: 'home' },
-    { key: 'McqTab', label: 'MCQs', icon: 'checkmark-circle' },
-    { key: 'LiveTestsTab', label: 'Live Tests', icon: 'timer' },
-    { key: 'NotesTab', label: 'Notes', icon: 'document-text' },
-    { key: 'VideosTab', label: 'Videos', icon: 'play-circle' },
+    ...(settings.mcqEnabled ? [{ key: 'McqTab' as TabKey, label: 'MCQs', icon: 'checkmark-circle' as const }] : []),
+    ...(settings.liveTestEnabled ? [{ key: 'LiveTestsTab' as TabKey, label: 'Live Tests', icon: 'timer' as const }] : []),
+    ...(settings.notesEnabled ? [{ key: 'NotesTab' as TabKey, label: 'Notes', icon: 'document-text' as const }] : []),
+    ...(settings.videosEnabled ? [{ key: 'VideosTab' as TabKey, label: 'Videos', icon: 'play-circle' as const }] : []),
   ];
 
   const renderBody = () => {
@@ -100,9 +120,9 @@ export const MainNavScreen: React.FC = () => {
       case 'LiveTestsTab':
         return settings.liveTestEnabled ? <LiveTestsScreen /> : <View style={{ flex: 1, padding: 24 }}><Text>Live tests are temporarily unavailable. Please check again later.</Text></View>;
       case 'NotesTab':
-        return <NotesScreen />;
+        return settings.notesEnabled ? <NotesScreen /> : <HomeScreen onSelectTab={(t) => setActiveTab(t as TabKey)} />;
       case 'VideosTab':
-        return <VideosScreen />;
+        return settings.videosEnabled ? <VideosScreen /> : <HomeScreen onSelectTab={(t) => setActiveTab(t as TabKey)} />;
       case 'HomeTab':
       default:
         return <HomeScreen onSelectTab={(t) => setActiveTab(t as TabKey)} />;

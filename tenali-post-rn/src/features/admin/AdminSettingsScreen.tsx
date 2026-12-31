@@ -20,6 +20,8 @@ export const AdminSettingsScreen: React.FC = () => {
   const [maintenanceMode, setMaintenanceMode] = useState(settings.maintenanceMode);
   const [mcqEnabled, setMcqEnabled] = useState(settings.mcqEnabled);
   const [liveTestEnabled, setLiveTestEnabled] = useState(settings.liveTestEnabled);
+  const [notesEnabled, setNotesEnabled] = useState(settings.notesEnabled);
+  const [videosEnabled, setVideosEnabled] = useState(settings.videosEnabled);
   const [tickerEnabled, setTickerEnabled] = useState(settings.liveNotificationEnabled);
   const [tickerText, setTickerText] = useState(settings.liveNotificationText);
   const [tickerLink, setTickerLink] = useState(settings.liveNotificationLink);
@@ -36,6 +38,8 @@ export const AdminSettingsScreen: React.FC = () => {
     setMaintenanceMode(settings.maintenanceMode);
     setMcqEnabled(settings.mcqEnabled);
     setLiveTestEnabled(settings.liveTestEnabled);
+    setNotesEnabled(settings.notesEnabled);
+    setVideosEnabled(settings.videosEnabled);
     setTickerEnabled(settings.liveNotificationEnabled);
     setTickerText(settings.liveNotificationText);
     setTickerLink(settings.liveNotificationLink);
@@ -48,6 +52,8 @@ export const AdminSettingsScreen: React.FC = () => {
       maintenanceMode,
       mcqEnabled,
       liveTestEnabled,
+      notesEnabled,
+      videosEnabled,
       liveNotificationEnabled: tickerEnabled,
       liveNotificationText: tickerText,
       liveNotificationLink: tickerLink,
@@ -72,6 +78,8 @@ export const AdminSettingsScreen: React.FC = () => {
           <ToggleRow label="Pause the app for maintenance" value={maintenanceMode} onChange={setMaintenanceMode} />
           <ToggleRow label="MCQ Practice Enabled" value={mcqEnabled} onChange={setMcqEnabled} />
           <ToggleRow label="Live Tests Enabled" value={liveTestEnabled} onChange={setLiveTestEnabled} />
+          <ToggleRow label="Study Materials / Notes Enabled" value={notesEnabled} onChange={setNotesEnabled} />
+          <ToggleRow label="Videos Enabled" value={videosEnabled} onChange={setVideosEnabled} />
         </View>
 
         <AdminSectionHeader title="Message at the top of the home screen" />

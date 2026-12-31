@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   ScrollView,
   StyleSheet,
   Text,
@@ -79,6 +80,18 @@ export const LiveTestsScreen: React.FC = () => {
     useCallback(() => {
       refreshAll();
     }, [refreshAll])
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!currentFolderId) return undefined;
+      const onBackPress = () => {
+        setCurrentFolderId(liveTestFolders.find((folder) => folder.id === currentFolderId)?.parentId ?? null);
+        return true;
+      };
+      const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => subscription.remove();
+    }, [currentFolderId, liveTestFolders])
   );
 
   const folderMap = useMemo(() => {

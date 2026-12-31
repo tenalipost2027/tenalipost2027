@@ -287,6 +287,10 @@ export const McqPracticeScreen: React.FC = () => {
                 <Text style={styles.statLbl}>Total</Text>
               </View>
               <View style={styles.summaryStat}>
+                <Text style={[styles.statNum, { color: AppColors.primaryNavy }]}>{answeredCount}</Text>
+                <Text style={styles.statLbl}>Attempted</Text>
+              </View>
+              <View style={styles.summaryStat}>
                 <Text style={[styles.statNum, { color: AppColors.successGreen }]}>{correctAnswersCount}</Text>
                 <Text style={styles.statLbl}>Correct</Text>
               </View>
@@ -470,7 +474,7 @@ const styles = StyleSheet.create({
   },
   summaryTitle: { fontSize: 18, fontWeight: '600', color: AppColors.primaryNavy, textAlign: 'center' },
   summarySub: { fontSize: 13, color: AppColors.textSecondary, textAlign: 'center' },
-  summaryGrid: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 10 },
+  summaryGrid: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 10, flexWrap: 'wrap', rowGap: 10 },
   summaryStat: { alignItems: 'center', gap: 4 },
   statNum: { fontSize: 20, fontWeight: '600', color: AppColors.primaryNavy },
   statLbl: { fontSize: 12, color: AppColors.textSecondary },

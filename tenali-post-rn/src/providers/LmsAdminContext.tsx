@@ -41,6 +41,8 @@ interface LmsAdminContextValue {
   loadNotesCatalog: () => Promise<void>;
   toggleMcqEnabled: (enabled: boolean) => Promise<void>;
   toggleLiveTestEnabled: (enabled: boolean) => Promise<void>;
+  toggleNotesEnabled: (enabled: boolean) => Promise<void>;
+  toggleVideosEnabled: (enabled: boolean) => Promise<void>;
   updateSettings: (next: LmsSettings) => Promise<void>;
   updateAdminProfile: (name: string, phone: string, newPassword?: string) => Promise<void>;
   loadAuditLogs: (targetType?: string, search?: string) => Promise<void>;
@@ -266,6 +268,16 @@ export const LmsAdminProvider: React.FC<{ children: React.ReactNode; adminMode?:
   const toggleLiveTestEnabled = async (enabled: boolean) => {
     await LmsAdminService.toggleLiveTestEnabled(enabled);
     setSettings((prev) => ({ ...prev, liveTestEnabled: enabled }));
+  };
+
+  const toggleNotesEnabled = async (enabled: boolean) => {
+    await LmsAdminService.toggleNotesEnabled(enabled);
+    setSettings((prev) => ({ ...prev, notesEnabled: enabled }));
+  };
+
+  const toggleVideosEnabled = async (enabled: boolean) => {
+    await LmsAdminService.toggleVideosEnabled(enabled);
+    setSettings((prev) => ({ ...prev, videosEnabled: enabled }));
   };
 
   const updateSettings = async (next: LmsSettings) => {
@@ -526,6 +538,8 @@ export const LmsAdminProvider: React.FC<{ children: React.ReactNode; adminMode?:
         loadNotesCatalog,
         toggleMcqEnabled,
         toggleLiveTestEnabled,
+        toggleNotesEnabled,
+        toggleVideosEnabled,
         updateSettings,
         updateAdminProfile,
         loadAuditLogs,

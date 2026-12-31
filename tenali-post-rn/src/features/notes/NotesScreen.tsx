@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   ScrollView,
   StyleSheet,
   Text,
@@ -48,6 +49,18 @@ export const NotesScreen: React.FC = () => {
     useCallback(() => {
       loadAll();
     }, [loadAll])
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!currentFolderId) return undefined;
+      const onBackPress = () => {
+        setCurrentFolderId(noteFolders.find((folder) => folder.id === currentFolderId)?.parentId ?? null);
+        return true;
+      };
+      const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => subscription.remove();
+    }, [currentFolderId, noteFolders])
   );
 
   useEffect(() => {

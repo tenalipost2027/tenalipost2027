@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   ScrollView,
   StyleSheet,
   Text,
@@ -72,6 +73,24 @@ export const ChapterListScreen: React.FC = () => {
     useCallback(() => {
       loadCurrentLevel();
     }, [loadCurrentLevel])
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      const hasNestedLevel = Boolean(selectedChapter) || currentTopicId !== (rootExam?.id ?? null);
+      if (!hasNestedLevel) return undefined;
+      const onBackPress = () => {
+        if (selectedChapter) {
+          setSelectedChapter(null);
+        } else {
+          const parentId = topics.find((topic) => topic.id === currentTopicId)?.parentId;
+          setCurrentTopicId(parentId ?? rootExam?.id ?? null);
+        }
+        return true;
+      };
+      const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => subscription.remove();
+    }, [selectedChapter, currentTopicId, rootExam, topics])
   );
 
   useEffect(() => {

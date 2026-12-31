@@ -299,9 +299,18 @@ class LmsAdminServiceClass {
     await this.updateSettings({ ...(await this.getSettings()), liveTestEnabled: enabled });
   }
 
+  async toggleNotesEnabled(enabled: boolean): Promise<void> {
+    await this.updateSettings({ ...(await this.getSettings()), notesEnabled: enabled });
+  }
+
+  async toggleVideosEnabled(enabled: boolean): Promise<void> {
+    await this.updateSettings({ ...(await this.getSettings()), videosEnabled: enabled });
+  }
+
   async updateSettings(next: LmsSettings): Promise<void> {
     const entries = {
       mcq_enabled: next.mcqEnabled, live_test_enabled: next.liveTestEnabled,
+      notes_enabled: next.notesEnabled, videos_enabled: next.videosEnabled,
       maintenance_mode: next.maintenanceMode, live_notification_enabled: next.liveNotificationEnabled,
       live_notification_text: next.liveNotificationText, live_notification_link: next.liveNotificationLink,
     };

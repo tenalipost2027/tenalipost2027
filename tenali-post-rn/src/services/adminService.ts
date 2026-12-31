@@ -795,7 +795,10 @@ class AdminServiceClass {
   }): Promise<StudentRecord[]> {
     await this._hydrateCoreStore();
     if (!SupabaseService.client) throw new Error('Sign in to view students.');
-    const { data, error } = await SupabaseService.client.from('profiles').select('*').order('created_at', { ascending: false });
+    const { data, error } = await SupabaseService.client
+      .from('profiles')
+      .select('id,email,full_name,phone_number,location,status,role,created_at,updated_at')
+      .order('created_at', { ascending: false });
     if (error) throw error;
     this._students = (data ?? []).filter(p => p.role !== 'admin' && p.email !== AppConstants.authorizedAdminEmail).map(p => ({
       id: p.id, email: p.email, fullName: p.full_name, phoneNumber: p.phone_number || '', postalCircle: p.location || '',

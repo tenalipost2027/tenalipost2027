@@ -183,7 +183,7 @@ export const HomeScreen: React.FC<Props> = ({ onSelectTab }) => {
           },
         ]
       : []),
-    {
+    ...(settings.notesEnabled ? [{
       colors: ['#7F1D1D', '#B91C1C'] as [string, string],
       pillBg: '#FEF08A',
       pillBorder: 'transparent',
@@ -196,8 +196,8 @@ export const HomeScreen: React.FC<Props> = ({ onSelectTab }) => {
       arrowBg: '#FEF08A',
       arrowColor: '#7F1D1D',
       targetTab: 'NotesTab',
-    },
-    {
+    }] : []),
+    ...(settings.videosEnabled ? [{
       colors: ['#064E3B', '#047857'] as [string, string],
       pillBg: '#FEF08A',
       pillBorder: 'transparent',
@@ -210,7 +210,7 @@ export const HomeScreen: React.FC<Props> = ({ onSelectTab }) => {
       arrowBg: '#FEF08A',
       arrowColor: '#064E3B',
       targetTab: 'VideosTab',
-    },
+    }] : []),
   ];
 
   const totalHeroSlides = customBanners.length + defaultHeroSlides.length;
@@ -270,7 +270,13 @@ export const HomeScreen: React.FC<Props> = ({ onSelectTab }) => {
         HomeTab: 'HomeTab',
       };
       if (tabMap[target]) {
-        onSelectTab(tabMap[target]);
+        const tab = tabMap[target];
+        const enabled =
+          tab === 'McqTab' ? settings.mcqEnabled :
+          tab === 'LiveTestsTab' ? settings.liveTestEnabled :
+          tab === 'NotesTab' ? settings.notesEnabled :
+          tab === 'VideosTab' ? settings.videosEnabled : true;
+        if (enabled) onSelectTab(tab);
       } else {
         navigation.navigate(target);
       }
@@ -363,10 +369,12 @@ export const HomeScreen: React.FC<Props> = ({ onSelectTab }) => {
               <TouchableOpacity
                 accessibilityRole="button"
                 style={styles.studyAction}
-                onPress={() => onSelectTab(settings.mcqEnabled ? 'McqTab' : 'NotesTab')}
+                onPress={() => onSelectTab(
+                  settings.mcqEnabled ? 'McqTab' : settings.notesEnabled ? 'NotesTab' : settings.videosEnabled ? 'VideosTab' : 'HomeTab'
+                )}
               >
                 <Text style={styles.studyLabel}>
-                  {settings.mcqEnabled ? (practisedToday ? 'Practice again' : 'Practice MCQs') : 'Study materials'}
+                  {settings.mcqEnabled ? (practisedToday ? 'Practice again' : 'Practice MCQs') : settings.notesEnabled ? 'Study materials' : 'Video classes'}
                 </Text>
                 <Ionicons name="arrow-forward" size={16} color="#FFE5A9" />
               </TouchableOpacity>
@@ -506,20 +514,20 @@ export const HomeScreen: React.FC<Props> = ({ onSelectTab }) => {
             onPress={() => onSelectTab('McqTab')}
           />
         )}
-        <QuickModuleCard
+        {settings.notesEnabled && <QuickModuleCard
           icon="book"
           title={'Study\nMaterials'}
           colors={['#6E4F32', '#523820']}
           accentColor="#523820"
           onPress={() => onSelectTab('NotesTab')}
-        />
-        <QuickModuleCard
+        />}
+        {settings.videosEnabled && <QuickModuleCard
           icon="play"
           title={'Video\nClasses'}
           colors={['#2563EB', '#1D4ED8']}
           accentColor="#1D4ED8"
           onPress={() => onSelectTab('VideosTab')}
-        />
+        />}
         <QuickModuleCard
           icon="notifications"
           title={'Exam\nUpdates'}
