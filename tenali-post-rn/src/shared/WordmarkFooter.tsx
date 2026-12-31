@@ -205,6 +205,9 @@ export const WordmarkFooter: React.FC<Props> = ({
               <Text style={styles.aboutPoint}>• Concept & Previous Year Question Video Classes</Text>
             </View>
             <Text style={styles.aboutMotto}>Learn • Prepare • Succeed</Text>
+            <Text style={{ fontSize: 12, lineHeight: 17, color: AppColors.textMuted, textAlign: 'center' }}>
+              Disclaimer: TENALI POST is an independent exam-preparation platform and is not affiliated with, endorsed by, or an official app of India Post or the Government of India.
+            </Text>
             <TouchableOpacity style={AppStyles.primaryButton} onPress={() => setAboutOpen(false)}>
               <Text style={AppStyles.primaryButtonText}>Close</Text>
             </TouchableOpacity>

@@ -269,7 +269,9 @@ export function lmsLiveTestFromJson(json: Record<string, any>): LmsLiveTest {
     title: String(json.title ?? ''),
     description: String(json.description ?? ''),
     testDate: json.test_date ? String(json.test_date) : new Date().toISOString(),
-    status: String(json.status ?? 'draft'),
+    // Supabase rows created by older admin builds may contain mixed-case status values.
+    // Normalize them so published tests are not silently hidden from students.
+    status: String(json.status ?? 'draft').trim().toLowerCase(),
     questionCount: Number(json.question_count ?? 0),
     answersReleased: Boolean(json.answers_released ?? false),
     attemptsCount: Number(json.attempts_count ?? 0),

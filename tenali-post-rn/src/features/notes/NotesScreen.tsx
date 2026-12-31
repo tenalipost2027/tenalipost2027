@@ -15,6 +15,7 @@ import { DataService } from '../../services/dataService';
 import { StudyNote } from '../../models';
 import { NoteFolder } from '../../models/lms';
 import { useLmsAdmin } from '../../providers/LmsAdminContext';
+import { isGoogleDriveUrl } from '../../core/utils/googleDrive';
 
 export const NotesScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -191,7 +192,7 @@ export const NotesScreen: React.FC = () => {
                 </Text>
                 <Text style={styles.meta}>
                   {item.fileSize || 'PDF'} • {item.pageCount} Pages • {item.languageCode.toUpperCase()} •{' '}
-                  {item.allowDownload ? 'Downloadable' : 'Preview Only'}
+                  {isGoogleDriveUrl(item.fileUrl) ? 'Google Drive' : item.allowDownload ? 'Downloadable' : 'Preview Only'}
                 </Text>
               </View>
               <Ionicons name="eye-outline" size={22} color={AppColors.primaryNavy} />

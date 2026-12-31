@@ -11,6 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { AppColors, AppStyles } from '../../core/theme';
 import { DataSync } from '../../core/utils/dataSync';
+import { invalidateCache } from '../../core/utils/readCache';
 import { useAuth } from '../../providers/AuthContext';
 import { useLiveTest } from '../../providers/LiveTestContext';
 import { useLmsAdmin } from '../../providers/LmsAdminContext';
@@ -33,6 +34,10 @@ export const LiveTestsScreen: React.FC = () => {
   const [userSubsByTest, setUserSubsByTest] = useState<Record<string, LiveTestSubmission>>({});
 
   const refreshAll = useCallback(async () => {
+    // The admin panel and the installed APK are separate clients. Clear the short-lived
+    // catalog cache whenever this screen is opened so newly published tests appear
+    // without requiring an app restart.
+    invalidateCache(['data:live_tests', 'lms:live_tests', 'lms:live_test_folders']);
     const [, , mySubs] = await Promise.all([
       loadLiveTests(),
       loadLiveTestCatalog(),

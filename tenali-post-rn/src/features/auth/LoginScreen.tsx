@@ -311,6 +311,9 @@ export const LoginScreen: React.FC = () => {
 
           {form}
           <TouchableOpacity accessibilityRole="link" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }} onPress={() => navigation.navigate('Privacy')}><Text style={{ color: AppColors.textSecondary }}>Privacy Policy</Text></TouchableOpacity>
+          <Text style={{ fontSize: 11, lineHeight: 16, color: AppColors.textMuted, textAlign: 'center', paddingHorizontal: 12 }}>
+            Independent learning app — not official or affiliated with India Post or any government body.
+          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

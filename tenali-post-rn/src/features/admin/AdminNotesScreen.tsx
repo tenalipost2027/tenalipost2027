@@ -17,6 +17,7 @@ import { AdminSectionHeader, StatusBadge } from '../../core/widgets/AdminUi';
 import { useLmsAdmin } from '../../providers/LmsAdminContext';
 import { SizeFormatter } from '../../core/utils/sizeFormatter';
 import { NoteFolder, PdfMaterial } from '../../models/lms';
+import { isGoogleDriveUrl } from '../../core/utils/googleDrive';
 
 function confirmDelete(title: string, message: string, onConfirm: () => void) {
   if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.confirm === 'function') {
@@ -106,6 +107,8 @@ export const AdminNotesScreen: React.FC = () => {
       setNoteUrl(f.uri);
     }
   };
+
+  const noteUrlIsDrive = isGoogleDriveUrl(noteUrl.trim());
 
   const handleSaveFolder = async () => {
     if (!folderName.trim()) { Alert.alert('Name needed', 'Enter a folder name.'); return; }
@@ -355,10 +358,17 @@ export const AdminNotesScreen: React.FC = () => {
             />
             <TextInput
               style={AppStyles.input}
-              placeholder="Or paste PDF URL directly"
+              placeholder="Or paste a PDF / Google Drive link"
               value={noteUrl}
               onChangeText={setNoteUrl}
+              autoCapitalize="none"
+              autoCorrect={false}
             />
+            <Text style={styles.helperText}>
+              {noteUrlIsDrive
+                ? 'Google Drive link detected. Set the file to “Anyone with the link” so students can open it.'
+                : 'For Google Drive, paste the sharing link to a PDF file. The app keeps the link; it does not copy the file.'}
+            </Text>
 
             <Text style={styles.fieldLabel}>Select Medium (Language)</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.medRow}>
@@ -412,6 +422,11 @@ export const AdminNotesScreen: React.FC = () => {
                 style={AppStyles.primaryButton}
                 onPress={async () => {
                   if (!noteTitle.trim()) { Alert.alert('Title needed', 'Enter a name for this PDF.'); return; }
+                  if (!noteUrl.trim()) { Alert.alert('PDF needed', 'Choose a PDF file or paste a PDF / Google Drive link.'); return; }
+                  if (!/^(?:file|blob|data):/i.test(noteUrl.trim()) && !/^https:\/\//i.test(noteUrl.trim())) {
+                    Alert.alert('Invalid link', 'Use a local PDF file or an HTTPS PDF / Google Drive link.');
+                    return;
+                  }
                   const created = await createPdfMaterial({
                     id: `pdf-${Date.now()}`,
                     title: noteTitle.trim(),
@@ -585,6 +600,7 @@ const styles = StyleSheet.create({
   noteRow: { padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   noteTitle: { fontSize: 14, fontWeight: '500', color: AppColors.primaryNavy },
   noteMeta: { fontSize: 12, color: AppColors.textSecondary },
+  helperText: { fontSize: 11, lineHeight: 16, color: AppColors.textMuted },
   empty: { fontSize: 13, color: AppColors.textMuted, textAlign: 'center', padding: 20 },
   fieldLabel: { fontSize: 12, fontWeight: '600', color: AppColors.textSecondary },
   medRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },

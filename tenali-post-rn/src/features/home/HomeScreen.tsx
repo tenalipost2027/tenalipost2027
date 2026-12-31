@@ -126,25 +126,6 @@ export const HomeScreen: React.FC<Props> = ({ onSelectTab }) => {
   );
 
   useEffect(() => {
-    const pulseAnim = Animated.loop(
-      Animated.sequence([
-        Animated.timing(livePulse, {
-          toValue: 0.35,
-          duration: 700,
-          useNativeDriver: true,
-        }),
-        Animated.timing(livePulse, {
-          toValue: 1,
-          duration: 700,
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    pulseAnim.start();
-    return () => pulseAnim.stop();
-  }, [livePulse]);
-
-  useEffect(() => {
     if (bannerWidth <= 0 || bannerPaused) return;
     const timer = setInterval(() => {
       const next = (activeSlideRef.current + 1) % 2;

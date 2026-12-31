@@ -11,6 +11,10 @@ import { TenaliTopAppBar } from '../../shared/TenaliTopAppBar';
 import { StudyNote } from '../../models';
 import { useAuth } from '../../providers/AuthContext';
 import { LmsAdminService } from '../../services/lmsAdminService';
+import {
+  toGoogleDriveDownloadUrl,
+  toGoogleDrivePreviewUrl,
+} from '../../core/utils/googleDrive';
 
 export const ProtectedPdfViewerScreen: React.FC = () => {
   const route = useRoute<any>();
@@ -67,11 +71,15 @@ export const ProtectedPdfViewerScreen: React.FC = () => {
   }, [note?.fileUrl, note?.storagePath, note?.allowDownload, note?.isPreviewable]);
 
   const rawUrl = resolvedUrl.trim();
+  const drivePreviewUrl = toGoogleDrivePreviewUrl(rawUrl);
+  const viewerUrl = drivePreviewUrl || rawUrl;
   const isLocalOrDataUrl =
     rawUrl.startsWith('data:') || rawUrl.startsWith('blob:') || rawUrl.startsWith('file:');
 
   const webSrc = rawUrl
-    ? isLocalOrDataUrl || rawUrl.toLowerCase().includes('.pdf')
+    ? drivePreviewUrl
+      ? drivePreviewUrl
+      : isLocalOrDataUrl || rawUrl.toLowerCase().includes('.pdf')
       ? canDownload
         ? rawUrl
         : `${rawUrl}${rawUrl.includes('#') ? '' : '#toolbar=0'}`
@@ -81,16 +89,19 @@ export const ProtectedPdfViewerScreen: React.FC = () => {
   const nativeViewerUrl = rawUrl
     ? isLocalOrDataUrl
       ? rawUrl
-      : `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(rawUrl)}`
+      : viewerUrl.toLowerCase().includes('/preview')
+        ? viewerUrl
+        : `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(rawUrl)}`
     : null;
 
   const handleDownload = async () => {
     if (!rawUrl || !canDownload) return;
     const safeName = `${(note?.title || 'Study_Note').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
+    const downloadUrl = toGoogleDriveDownloadUrl(rawUrl) || rawUrl;
 
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       const link = document.createElement('a');
-      link.href = rawUrl;
+      link.href = downloadUrl;
       link.download = safeName;
       link.target = '_blank';
       document.body.appendChild(link);
@@ -100,9 +111,9 @@ export const ProtectedPdfViewerScreen: React.FC = () => {
     }
 
     try {
-      let fileUri = rawUrl;
-      if (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')) {
-        const dl = await FileSystem.downloadAsync(rawUrl, `${FileSystem.cacheDirectory}${safeName}`);
+      let fileUri = downloadUrl;
+      if (downloadUrl.startsWith('http://') || downloadUrl.startsWith('https://')) {
+        const dl = await FileSystem.downloadAsync(downloadUrl, `${FileSystem.cacheDirectory}${safeName}`);
         fileUri = dl.uri;
       }
       if (await Sharing.isAvailableAsync()) {
@@ -174,7 +185,7 @@ export const ProtectedPdfViewerScreen: React.FC = () => {
           <Text style={styles.title}>{note?.title || 'Study Material'}</Text>
           <Text style={styles.desc}>{note?.description}</Text>
           <Text style={styles.note}>
-            No remote PDF URL attached yet. Upload a PDF from the Admin Notes Console to view it here.
+            No remote PDF URL attached yet. Upload a PDF or add a Google Drive link from the Admin Notes Console.
           </Text>
         </View>
       )}
