@@ -96,23 +96,6 @@ async function toDataUrl(params: {
   return params.uri;
 }
 
-function isFallbackableError(err: any): boolean {
-  const msg = String(err?.message || '').toLowerCase();
-  return (
-    msg.includes('bucket not found') ||
-    msg.includes('does not exist') ||
-    msg.includes('schema cache') ||
-    msg.includes('row-level security') ||
-    msg.includes('permission') ||
-    msg.includes('unauthorized') ||
-    err?.statusCode === '403' ||
-    err?.status === 403 ||
-    err?.code === '42P01' ||
-    err?.code === 'PGRST205' ||
-    err?.code === '42501'
-  );
-}
-
 export const HomeBannerService = {
   async fetchActiveBanners(): Promise<HomeBanner[]> {
     return cachedFetch('home_banners:active', 120_000, async () => {
@@ -205,19 +188,6 @@ export const HomeBannerService = {
         contentType,
         upsert: false,
       });
-
-    if (uploadError && isFallbackableError(uploadError)) {
-      const { error: bucketErr } = await client.storage.createBucket(BUCKET_NAME, {
-        public: true,
-      });
-      if (!bucketErr) {
-        const retry = await client.storage.from(BUCKET_NAME).upload(storagePath, body, {
-          contentType,
-          upsert: false,
-        });
-        uploadError = retry.error;
-      }
-    }
 
     if (uploadError) {
       throw new Error(uploadError.message || 'Failed to upload image to home-banners bucket.');
